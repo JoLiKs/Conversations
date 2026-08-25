@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversation — вход</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=6">
+</head>
+<body>
+    <div class="noise" aria-hidden="true"></div>
+    <div class="orb orb-a" aria-hidden="true"></div>
+    <div class="orb orb-b" aria-hidden="true"></div>
+
+    <header class="top">
+        <a class="brand" href="{{ url_for('conv.index') }}">
+            <span class="brand-mark">◎</span>
+            Conversation
+        </a>
+    </header>
+
+    <main class="setup">
+        <div class="setup-inner">
+            <p class="eyebrow">Harbor Labs · control</p>
+            <h1>Вход<br>в панель.</h1>
+            <p class="lede">Админка скрыта с публичной страницы. Сюда попадают только по прямой ссылке.</p>
+            <section class="panel">
+                {% if error %}
+                <p class="err" role="alert">{{ error }}</p>
+                {% endif %}
+                <form class="admin-form" method="post" action="{{ url_for('conv.admin_login') }}" autocomplete="on">
+                    <label class="label" for="password">Пароль</label>
+                    <input class="admin-input" type="password" id="password" name="password" autocomplete="current-password" required placeholder="••••••••">
+                    <button type="submit" class="cta">Войти</button>
+                </form>
+            </section>
+        </div>
+    </main>
+</body>
+</html>

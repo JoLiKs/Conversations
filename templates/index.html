@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversation — симулятор технического собеседования</title>
+    <meta name="description" content="Живой симулятор собеседования: выберите стек и грейд, рекрутер задаёт вопросы, реагирует на ответы и в конце говорит, берём вас или нет.">
+    <link rel="canonical" href="{{ canonical }}">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="Conversation — симулятор технического собеседования">
+    <meta property="og:description" content="Собеседование как в жизни: живой диалог с рекрутером, технические вопросы и вердикт в конце.">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:site_name" content="Conversation">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Conversation — симулятор технического собеседования">
+    <meta name="twitter:description" content="Живой скрининг по стеку и грейду с вердиктом в конце звонка.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=6">
+</head>
+<body>
+    <div class="noise" aria-hidden="true"></div>
+    <div class="orb orb-a" aria-hidden="true"></div>
+    <div class="orb orb-b" aria-hidden="true"></div>
+
+    <header class="top">
+        <a class="brand" href="{{ url_for('conv.index') }}">
+            <span class="brand-mark">◎</span>
+            Conversation
+        </a>
+    </header>
+
+    <main id="stage-setup" class="setup">
+        <div class="setup-inner">
+            <p class="eyebrow">Harbor Labs · live screening</p>
+            <h1>Собеседование,<br>как в жизни.</h1>
+            <p class="lede">Выберите стек и грейд. Рекрутер подключится к звонку, будет задавать вопросы, реагировать на ответы и в конце скажет, берём мы вас или нет.</p>
+            <ul class="setup-points">
+                <li>15–20 минут</li>
+                <li>Живой диалог</li>
+                <li>Вердикт в конце</li>
+            </ul>
+
+            <section class="panel">
+            <div class="field">
+                <span class="label">Язык общения</span>
+                <div class="chips" id="spoken-chips">
+                    <button type="button" class="chip is-on" data-spoken="ru">Русский</button>
+                    <button type="button" class="chip" data-spoken="en">English</button>
+                </div>
+            </div>
+            <div class="field">
+                <span class="label">Язык / стек</span>
+                <div class="chips" id="lang-chips">
+                    {% for lang in languages %}
+                    <button type="button" class="chip{% if loop.first %} is-on{% endif %}" data-lang="{{ lang }}">{{ lang }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="field">
+                <span class="label">Грейд</span>
+                <div class="chips" id="grade-chips">
+                    {% for g in grades %}
+                    <button type="button" class="chip{% if g == 'Middle' %} is-on{% endif %}" data-grade="{{ g }}">{{ g }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <button type="button" id="btn-start" class="cta">
+                Войти в звонок
+            </button>
+                <p id="setup-error" class="err" hidden></p>
+            </section>
+        </div>
+    </main>
+
+    <section id="stage-call" class="call" hidden>
+        <aside class="recruiter">
+            <div class="avatar-wrap">
+                <div class="avatar">EM</div>
+                <span class="live" id="live-dot">в эфире</span>
+            </div>
+            <h2>Elena Morozova</h2>
+            <p class="role">Technical Recruiter · Harbor Labs</p>
+            <p class="meta" id="call-meta"></p>
+            <p class="status" id="call-status">Слушает</p>
+        </aside>
+        <div class="thread-col">
+            <div id="thread" class="thread" aria-live="polite"></div>
+            <form id="reply-form" class="composer">
+                <textarea id="reply" rows="2" placeholder="Ваше сообщение..." maxlength="8000"></textarea>
+                <button type="submit" id="btn-send">Отправить</button>
+            </form>
+        </div>
+    </section>
+
+    <section id="stage-end" class="end" hidden>
+        <div class="end-card" id="end-card">
+            <p class="eyebrow" id="end-kicker"></p>
+            <h2 id="end-title"></h2>
+            <p id="end-body"></p>
+            <button type="button" id="btn-again" class="cta ghost">Новое собеседование</button>
+        </div>
+    </section>
+
+    <div id="stage-maintenance" class="maintenance" {% if has_key %}hidden{% endif %}>
+        <div class="maintenance-card">
+            <p class="eyebrow">Harbor Labs</p>
+            <h2>Технические работы</h2>
+            <p>Сейчас идут работы на линии. Загляните чуть позже — собеседования скоро снова откроются.</p>
+        </div>
+    </div>
+
+    <div id="stage-banned" class="maintenance" {% if not banned %}hidden{% endif %}>
+        <div class="maintenance-card">
+            <p class="eyebrow">Harbor Labs</p>
+            <h2>Доступ закрыт</h2>
+            <p>Этот адрес больше не может проходить собеседования.</p>
+        </div>
+    </div>
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Conversation",
+      "url": {{ canonical|tojson }},
+      "description": "Симулятор технического собеседования с живым диалогом, вопросами по стеку и грейду и вердиктом в конце.",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Web",
+      "inLanguage": ["ru", "en"],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+    </script>
+    <script src="{{ url_for('conv.static', filename='js/app.js') }}?v=8"></script>
+</body>
+</html>

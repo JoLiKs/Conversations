@@ -1,0 +1,11 @@
+.env
+.venv
+venv
+__pycache__/
+*.pyc
+data/settings.json
+data/admin_lockouts.json
+data/user_bans.json
+data/workspaces/
+*.session
+.DS_Store
