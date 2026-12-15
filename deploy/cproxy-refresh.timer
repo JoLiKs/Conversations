@@ -1,0 +1,10 @@
+[Unit]
+Description=Conversation: refresh the Cursor proxy pool every 4 minutes
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=4min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

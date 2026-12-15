@@ -1,6 +1,14 @@
 import json
 import re
+import threading
+import time
 from typing import Optional, Tuple
+
+import proxy_pool
+from proxy_pool import CursorRunError, CursorUnavailable, is_cursor_unavailable, is_region_error  # noqa: F401
+
+# Cursor refuses this server's region: send the SDK bridge through the proxy rotator.
+proxy_pool.install()
 
 VERDICT_RE = re.compile(r"<<<VERDICT:(HIRE|REJECT)>>>", re.I)
 MODEL_ID = "composer-2.5"
@@ -460,7 +468,12 @@ _AUTH_ERROR_NAMES = {"AuthenticationError", "PermissionDeniedError"}
 
 
 def is_provider_auth_error(exc: BaseException) -> bool:
-    """True when the Cursor API rejected the key (invalid, revoked, no access)."""
+    """True when the Cursor API rejected the key (invalid, revoked, no access).
+
+    A region refusal is about the egress address, not the key: never counted here.
+    """
+    if is_cursor_unavailable(exc):
+        return False
     seen = set()
     cur = exc
     while cur is not None and id(cur) not in seen:
@@ -611,6 +624,10 @@ def _read_run_text(run) -> str:
     text = getattr(result, "result", None) or ""
     if not isinstance(text, str):
         text = str(text or "")
+    status = str(getattr(result, "status", "") or "")
+    if not text.strip() and status and status != "finished":
+        # A failed run is not an empty answer: let the caller retry or report it.
+        raise CursorRunError(f"run ended with status {status}")
     return text
 
 
@@ -639,19 +656,54 @@ def _agent_options(api_key: str, cwd: Optional[str] = None, *, cloud: bool = Tru
     )
 
 
-def prime_agent(api_key: str, cwd: str) -> str:
+# A cloud agent created without a message keeps a pending run that only the
+# handle which created it can start: Agent.resume(...).send() on it fails with
+# "already has active run". So the primed handle is kept open here and the
+# first real turn sends through it.
+_PRIMED = {}
+_PRIMED_LOCK = threading.Lock()
+_PRIMED_TTL = 15 * 60
+
+
+def _close_quietly(agent) -> None:
+    try:
+        agent.close()
+    except Exception:
+        pass
+
+
+def _take_primed(agent_id: str):
+    with _PRIMED_LOCK:
+        item = _PRIMED.pop(agent_id, None)
+    return item[0] if item else None
+
+
+def _prime_agent_once(api_key: str, cwd: str) -> str:
     """Create an agent with no first message so the call can start immediately."""
     from cursor_sdk import Agent
 
+    now = time.time()
+    with _PRIMED_LOCK:
+        stale = [k for k, (_, ts) in _PRIMED.items() if now - ts > _PRIMED_TTL]
+        old = [_PRIMED.pop(k)[0] for k in stale]
+    for agent in old:
+        _close_quietly(agent)
     try:
-        with Agent.create(_agent_options(api_key, cloud=True)) as agent:
-            return getattr(agent, "agent_id", "") or ""
-    except Exception:
-        with Agent.create(_agent_options(api_key, cwd, cloud=False)) as agent:
-            return getattr(agent, "agent_id", "") or ""
+        agent = Agent.create(_agent_options(api_key, cloud=True))
+    except Exception as cloud_err:
+        if is_provider_auth_error(cloud_err) or proxy_pool.should_rotate(cloud_err):
+            raise
+        agent = Agent.create(_agent_options(api_key, cwd, cloud=False))
+    agent_id = getattr(agent, "agent_id", "") or ""
+    if not agent_id:
+        _close_quietly(agent)
+        return ""
+    with _PRIMED_LOCK:
+        _PRIMED[agent_id] = (agent, now)
+    return agent_id
 
 
-def recruiter_turn(
+def _recruiter_turn_once(
     api_key: str,
     cwd: str,
     prompt: str,
@@ -666,6 +718,15 @@ def recruiter_turn(
     """
     from cursor_sdk import Agent, AgentOptions
 
+    primed = _take_primed(agent_id) if agent_id else None
+    if primed is not None:
+        try:
+            return _turn_with(primed, prompt, agent_id)
+        except Exception as primed_err:
+            if is_provider_auth_error(primed_err) or proxy_pool.should_rotate(primed_err):
+                raise
+            # The primed handle is unusable: start over with the full context.
+            agent_id = None
     if agent_id:
         try:
             return _turn_with(
@@ -674,14 +735,14 @@ def recruiter_turn(
                 agent_id,
             )
         except Exception as resume_err:
-            if is_provider_auth_error(resume_err):
+            if is_provider_auth_error(resume_err) or proxy_pool.should_rotate(resume_err):
                 raise
 
     first = fresh_prompt if fresh_prompt is not None else prompt
     try:
         return _turn_with(Agent.create(_agent_options(api_key, cloud=True)), first, None)
     except Exception as cloud_err:
-        if is_provider_auth_error(cloud_err):
+        if is_provider_auth_error(cloud_err) or proxy_pool.should_rotate(cloud_err):
             raise
         try:
             return _turn_with(
@@ -693,7 +754,7 @@ def recruiter_turn(
             raise cloud_err
 
 
-def quiz_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = None) -> Tuple[str, str]:
+def _quiz_turn_once(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = None) -> Tuple[str, str]:
     """Fast quiz JSON path: local agent first, reuse session on retry."""
     from cursor_sdk import Agent, AgentOptions
 
@@ -704,15 +765,38 @@ def quiz_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = Non
                 prompt,
                 agent_id,
             )
-        except Exception:
-            pass
+        except Exception as resume_err:
+            if is_provider_auth_error(resume_err) or proxy_pool.should_rotate(resume_err):
+                raise
 
     try:
         return _turn_with(Agent.create(_agent_options(api_key, cwd, cloud=False)), prompt, agent_id)
     except Exception as local_err:
-        if is_provider_auth_error(local_err):
+        if is_provider_auth_error(local_err) or proxy_pool.should_rotate(local_err):
             raise
         try:
             return _turn_with(Agent.create(_agent_options(api_key, cloud=True)), prompt, agent_id)
         except Exception:
             raise local_err
+
+
+# Public entry points: every Cursor call goes through the proxy pool with failover.
+def prime_agent(api_key: str, cwd: str) -> str:
+    return proxy_pool.with_failover(lambda: _prime_agent_once(api_key, cwd), "prime_agent")
+
+
+def recruiter_turn(
+    api_key: str,
+    cwd: str,
+    prompt: str,
+    agent_id: Optional[str] = None,
+    fresh_prompt: Optional[str] = None,
+) -> Tuple[str, str]:
+    """Send one recruiter turn via Cursor SDK. Returns (assistant_text, agent_id)."""
+    return proxy_pool.with_failover(
+        lambda: _recruiter_turn_once(api_key, cwd, prompt, agent_id, fresh_prompt), "recruiter_turn"
+    )
+
+
+def quiz_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = None) -> Tuple[str, str]:
+    return proxy_pool.with_failover(lambda: _quiz_turn_once(api_key, cwd, prompt, agent_id), "quiz_turn")

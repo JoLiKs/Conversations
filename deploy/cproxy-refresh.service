@@ -1,0 +1,9 @@
+[Unit]
+Description=Conversation: re-validate and refill the Cursor proxy pool
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/Conversation
+ExecStart=/usr/bin/python3 /root/Conversation/proxy_refresh.py
+TimeoutStartSec=600

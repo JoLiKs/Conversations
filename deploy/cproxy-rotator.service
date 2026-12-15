@@ -1,0 +1,13 @@
+[Unit]
+Description=Conversation: local CONNECT proxy with failover for Cursor API calls (127.0.0.1:18080)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/Conversation
+ExecStart=/usr/bin/python3 /root/Conversation/proxy_rotator.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

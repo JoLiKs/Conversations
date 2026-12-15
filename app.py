@@ -37,6 +37,7 @@ from cursor_recruiter import (
     build_system_prompt,
     build_turn_prompt,
     fallback_close,
+    is_cursor_unavailable,
     is_provider_auth_error,
     normalize_duration,
     opening_message,
@@ -1571,8 +1572,11 @@ def api_message():
                 raise ValueError("empty recruiter reply")
         text = dash_clean(text)
     except Exception as exc:
-        auth = is_provider_auth_error(exc)
-        if auth:
+        down = is_cursor_unavailable(exc)
+        auth = not down and is_provider_auth_error(exc)
+        if down:
+            log.error("recruiter_turn: Cursor unreachable sid=%s: %s", sid, exc)
+        elif auth:
             mark_key_rejected(api_key)
             log.error("recruiter_turn rejected by provider sid=%s: %s", sid, exc)
         else:
@@ -1591,7 +1595,7 @@ def api_message():
             current.pop("thinking_since", None)
 
         mutate_interview(sid, _unlock)
-        if auth:
+        if auth or down:
             return maintenance_response(spoken)
         return jsonify(
             {
@@ -1706,8 +1710,11 @@ def api_debrief():
             raise ValueError("empty debrief")
         debrief = dash_clean(debrief)
     except Exception as exc:
-        auth = is_provider_auth_error(exc)
-        if auth:
+        down = is_cursor_unavailable(exc)
+        auth = not down and is_provider_auth_error(exc)
+        if down:
+            log.error("debrief: Cursor unreachable sid=%s: %s", sid, exc)
+        elif auth:
             mark_key_rejected(api_key)
         else:
             log.exception("debrief failed sid=%s", sid)
@@ -1717,7 +1724,7 @@ def api_debrief():
             current.pop("debrief_started_at", None)
 
         mutate_interview(sid, _fail)
-        if auth:
+        if auth or down:
             return maintenance_response(spoken)
         return jsonify({"error": tr("Не удалось собрать разбор. Попробуйте ещё раз.", "Couldn’t build the review. Try again.", spoken)}), 502
 
@@ -1794,6 +1801,9 @@ def api_quiz_generate():
         if len(collected) < count:
             raise ValueError("incomplete quiz")
     except Exception as exc:
+        if is_cursor_unavailable(exc):
+            log.error("quiz: Cursor unreachable: %s", exc)
+            return maintenance_response("ru")
         if is_provider_auth_error(exc):
             mark_key_rejected(api_key)
             return maintenance_response("ru")
@@ -1865,6 +1875,9 @@ def api_quiz_verdict():
         if not parsed:
             raise ValueError("empty verdict")
     except Exception as exc:
+        if is_cursor_unavailable(exc):
+            log.error("quiz: Cursor unreachable: %s", exc)
+            return maintenance_response("ru")
         if is_provider_auth_error(exc):
             mark_key_rejected(api_key)
             return maintenance_response("ru")
@@ -1922,6 +1935,9 @@ def api_quiz_explain():
         if not text:
             raise ValueError("empty explain")
     except Exception as exc:
+        if is_cursor_unavailable(exc):
+            log.error("quiz: Cursor unreachable: %s", exc)
+            return maintenance_response("ru")
         if is_provider_auth_error(exc):
             mark_key_rejected(api_key)
             return maintenance_response("ru")

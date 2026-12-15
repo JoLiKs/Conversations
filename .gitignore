@@ -14,3 +14,9 @@ data/key_status.json
 data/quiz_last_raw.txt
 *.bak-*
 *.tmp
+data/
+.secrets/
+*.pem
+*.key
+wgcf-account.toml
+wgcf-profile.conf
