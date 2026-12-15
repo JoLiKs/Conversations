@@ -90,6 +90,8 @@ LANGUAGES = [
     "SQL",
     "SMM",
     "Системный аналитик",
+    "Сисадмин",
+    "DevOps",
     "English",
 ]
 GRADES = ["Intern", "Junior", "Middle", "Senior", "Lead"]

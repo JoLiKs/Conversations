@@ -183,6 +183,52 @@ ROLE_PROFILES = {
             "Senior/Lead: several systems, governance, impact, tradeoffs."
         ),
     },
+    "Сисадмин": {
+        "title_ru": "системного администратора",
+        "title_en": "system administrator",
+        "technical": True,
+        "job_line": "system administrator (Linux servers, networks, services) – infrastructure operations, not a software developer interview",
+        "questions": (
+            "System administrator questions only: Linux basics and the command line, processes and systemd services, "
+            "filesystems, disk space, LVM and permissions (chmod/chown, sudo, ACL), users and SSH access, "
+            "networking (TCP/IP, subnets, DNS, DHCP, routing, firewalls like iptables/nftables/ufw), "
+            "backups and restores, monitoring and alerting, reading logs (journalctl, /var/log), "
+            "troubleshooting scenarios (server is slow, service won't start, disk full, site unreachable), "
+            "and bash scripting for routine tasks. "
+            "Coding algorithm puzzles are out of scope; ask about practical admin work and reasoning."
+        ),
+        "calibrate": (
+            "Intern/Junior: basic commands, file permissions, what DNS and DHCP do, how to check a service status and logs. "
+            "Middle: independent troubleshooting, firewall and network setup, backup strategy and restore checks, "
+            "systemd units, monitoring setup, bash scripts. "
+            "Senior/Lead: designing infrastructure and its reliability, high availability, capacity planning, "
+            "security hardening, automation, incident postmortems, mentoring and processes."
+        ),
+    },
+    "DevOps": {
+        "title_ru": "DevOps-инженера",
+        "title_en": "DevOps engineer",
+        "technical": True,
+        "job_line": "DevOps engineer (CI/CD, containers, infrastructure as code, cloud, observability) – engineering of delivery and infrastructure, not an algorithms interview",
+        "questions": (
+            "DevOps questions only: CI/CD pipelines and stages, Git workflows and branching strategies, "
+            "Docker (images, layers, Dockerfile best practices, networking, volumes, Compose), "
+            "Kubernetes (pods, deployments, services, ingress, probes, config and secrets, scaling), "
+            "infrastructure as code (Terraform state, modules; Ansible playbooks, idempotency), "
+            "cloud basics (compute, networking, storage, IAM), "
+            "observability (Prometheus, Grafana, metrics, logs, tracing, alerting), "
+            "deployment strategies (rolling, blue-green, canary), incident response and postmortems, "
+            "and security basics (secrets management, least privilege, image scanning, supply chain). "
+            "Leetcode-style algorithm puzzles are out of scope."
+        ),
+        "calibrate": (
+            "Intern/Junior: what CI/CD is, basic Git, what a container is versus a VM, simple Dockerfile. "
+            "Middle: building and fixing pipelines, Docker and Kubernetes in practice, Terraform/Ansible, "
+            "monitoring and alerts, troubleshooting failed deployments. "
+            "Senior/Lead: platform design, reliability and SLOs, deployment and rollback strategy at scale, "
+            "security and cost tradeoffs, incident culture, mentoring and cross-team processes."
+        ),
+    },
     "English": {
         "title_ru": "английского",
         "title_en": "English",
@@ -231,13 +277,13 @@ def opening_message(language: str, grade: str, spoken: str) -> str:
     title = role_title(language, spoken)
     extra = role_profile(language)
     if spoken == "en":
-        job = "recruiter" if extra else "technical recruiter"
+        job = "recruiter" if extra and not extra.get("technical") else "technical recruiter"
         return (
             f"Hi — Elena, {job} at Harbor Labs. Thanks for jumping on, "
             f"this is a screening for a {grade} {title} role.\n\n"
             "To start, just a short intro: who you are and what you’ve been doing lately."
         )
-    job = "рекрутер" if extra else "технический рекрутер"
+    job = "рекрутер" if extra and not extra.get("technical") else "технический рекрутер"
     return (
         f"Привет, я Елена, {job} в Harbor Labs. Спасибо, что подключились — "
         f"это скрининг на {grade} {title}.\n\n"
