@@ -65,15 +65,24 @@ def upload_dir(src: Path, dst: str):
 
 upload_dir(local_root, remote_root)
 
-# env
-secret = "conv-" + Path(r"D:\CursorProjects\Conversation\app.py").stat().st_mtime.__repr__()
-env_body = (
-    "CONVERSATION_ADMIN_PASSWORD=56317\n"
-    "CONVERSATION_SECRET_KEY=conversation-harbor-2026-k7\n"
-    "PORT=8020\n"
-)
-with sftp.open(remote_root + "/.env", "w") as fh:
-    fh.write(env_body.encode("utf-8"))
+# env: never overwrite an existing server .env; for a first deploy take the values
+# from the local environment (no defaults are stored in the repository).
+try:
+    sftp.stat(remote_root + "/.env")
+    print("keep existing .env")
+except IOError:
+    import os
+    import secrets as _secrets
+    admin_pw = (os.environ.get("CONVERSATION_ADMIN_PASSWORD") or "").strip()
+    if not admin_pw:
+        raise SystemExit("Set CONVERSATION_ADMIN_PASSWORD locally for the first deploy")
+    env_body = (
+        f"CONVERSATION_ADMIN_PASSWORD={admin_pw}\n"
+        f"CONVERSATION_SECRET_KEY={_secrets.token_urlsafe(48)}\n"
+        "PORT=8020\n"
+    )
+    with sftp.open(remote_root + "/.env", "w") as fh:
+        fh.write(env_body.encode("utf-8"))
 
 sftp.close()
 

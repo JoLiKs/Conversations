@@ -86,11 +86,11 @@ def fallback_close(spoken: str, verdict: str) -> str:
     hire = verdict == "hire"
     if spoken == "en":
         if hire:
-            return "Thanks for the conversation — the picture is clear enough. We’ll be in touch about next steps."
+            return "Thanks for the conversation – the picture is clear enough. We’ll be in touch about next steps."
         return "Thanks for taking the time today. We’ll reach out if the picture changes on our side."
     if hire:
-        return "Спасибо за разговор — картина понятна. Мы на связи по следующим шагам."
-    return "Спасибо, что уделили время. Если картина изменится — напишем."
+        return "Спасибо за разговор – картина понятна. Мы на связи по следующим шагам."
+    return "Спасибо, что уделили время. Если картина изменится – напишем."
 
 
 DURATION_PROFILES = {
@@ -115,7 +115,7 @@ DURATION_PROFILES = {
             "then switch to the core interview questions. Do not spend the whole call on their last project."
         ),
         "style": (
-            "This is a THOUGHTFUL medium screening — about 3× longer than a quick screen. "
+            "This is a THOUGHTFUL medium screening – about 3× longer than a quick screen. "
             "Sit with answers: ask why they chose that approach, what they would change, a concrete example. "
             "Still one question at a time. Do not rush to a verdict after a handful of replies."
         ),
@@ -132,8 +132,8 @@ DURATION_PROFILES = {
             "Do not turn the intro into a full project interrogation."
         ),
         "style": (
-            "This is a LONG, DEEP screening — about 7× a quick screen. Build chains: answer → follow-up → edge case → alternative. "
-            "Go into details, tradeoffs, and how they debug or handle edge cases — still strictly at grade {grade}, never above it. "
+            "This is a LONG, DEEP screening – about 7× a quick screen. Build chains: answer → follow-up → edge case → alternative. "
+            "Go into details, tradeoffs, and how they debug or handle edge cases – still strictly at grade {grade}, never above it. "
             "Intern/Junior stay on fundamentals. Middle: ownership and tradeoffs, not Staff design. "
             "Senior/Lead: systems and impact, not a 4-hour architecture grill. "
             "One question at a time. Do not sprint to a verdict."
@@ -155,7 +155,7 @@ ROLE_PROFILES = {
     "SMM": {
         "title_ru": "SMM",
         "title_en": "SMM specialist",
-        "job_line": "SMM specialist (content, paid social, community) — not a software engineer",
+        "job_line": "SMM specialist (content, paid social, community) – not a software engineer",
         "questions": (
             "SMM questions only: funnel and business goals, channel mix (Telegram, VK, Meta, TikTok), "
             "content system and pillars, paid social (pixel, tests, budget, learning phase), "
@@ -171,7 +171,7 @@ ROLE_PROFILES = {
     "Системный аналитик": {
         "title_ru": "системного аналитика",
         "title_en": "systems analyst",
-        "job_line": "systems analyst — requirements, processes, integrations; not a coding interview",
+        "job_line": "systems analyst – requirements, processes, integrations; not a coding interview",
         "questions": (
             "Systems analyst questions only: stakeholders, AS-IS/TO-BE, user stories and use cases, "
             "acceptance criteria, BPMN/UML, data model, APIs and integrations, NFR, traceability, UAT. "
@@ -232,7 +232,7 @@ ROLE_PROFILES = {
     "English": {
         "title_ru": "английского",
         "title_en": "English",
-        "job_line": "English language check — grammar, vocabulary, usage, short speaking prompts; not a software engineer interview",
+        "job_line": "English language check – grammar, vocabulary, usage, short speaking prompts; not a software engineer interview",
         "questions": (
             "English assessment only at the chosen CEFR level: grammar forms, vocabulary, collocations, "
             "sentence correction, choose-the-right-option, short situational answers in English "
@@ -265,27 +265,27 @@ def opening_message(language: str, grade: str, spoken: str) -> str:
     if language == "English":
         if spoken == "en":
             return (
-                f"Hi — Elena, recruiter at Harbor Labs. Thanks for joining — "
+                f"Hi – Elena, recruiter at Harbor Labs. Thanks for joining – "
                 f"this is an English check at CEFR {grade} level.\n\n"
                 "To start: tell me briefly about yourself and why you're working on your English."
             )
         return (
-            f"Привет, я Елена, рекрутер в Harbor Labs. Спасибо, что подключились — "
+            f"Привет, я Елена, рекрутер в Harbor Labs. Спасибо, что подключились – "
             f"это проверка английского, уровень {grade}.\n\n"
-            "Для начала коротко: расскажите о себе — можно по-русски или по-английски, как удобнее."
+            "Для начала коротко: расскажите о себе – можно по-русски или по-английски, как удобнее."
         )
     title = role_title(language, spoken)
     extra = role_profile(language)
     if spoken == "en":
         job = "recruiter" if extra and not extra.get("technical") else "technical recruiter"
         return (
-            f"Hi — Elena, {job} at Harbor Labs. Thanks for jumping on, "
+            f"Hi – Elena, {job} at Harbor Labs. Thanks for jumping on, "
             f"this is a screening for a {grade} {title} role.\n\n"
             "To start, just a short intro: who you are and what you’ve been doing lately."
         )
     job = "рекрутер" if extra and not extra.get("technical") else "технический рекрутер"
     return (
-        f"Привет, я Елена, {job} в Harbor Labs. Спасибо, что подключились — "
+        f"Привет, я Елена, {job} в Harbor Labs. Спасибо, что подключились – "
         f"это скрининг на {grade} {title}.\n\n"
         "Для начала коротко: кто вы и чем занимались в последнее время?"
     )
@@ -347,7 +347,7 @@ Never raise the bar above {grade}, even on a long call.
 
 Length mode: {normalize_duration(duration)}. {style}
 
-Pacing — follow this strictly:
+Pacing – follow this strictly:
 - The greeting and “tell me briefly about yourself” is already done. Do not greet again.
 - {profile["intro"]}
 - {switch} Most of the call is {domain}.
@@ -365,6 +365,7 @@ On your FINAL message only:
 Never output the VERDICT marker except on the last message.
 Never continue asking questions after the verdict.
 Keep each reply 2–6 short sentences, like spoken language on a call.
+For dashes use only the en dash “–”, never the em dash.
 """
 
 
@@ -397,7 +398,7 @@ def build_turn_prompt(
     return (
         system
         + "\n\n---\n"
-        + "The video call already started. You already said exactly this — do not repeat a greeting:\n"
+        + "The video call already started. You already said exactly this – do not repeat a greeting:\n"
         + greeting
         + "\n\nThe candidate just answered your intro question. Continue: "
         + intro
@@ -408,7 +409,7 @@ def build_turn_prompt(
     )
 
 
-def format_transcript(messages) -> str:
+def format_transcript(messages, limit: int = 90000, keep_tail: bool = False) -> str:
     lines = []
     for msg in messages or []:
         if not isinstance(msg, dict):
@@ -425,9 +426,53 @@ def format_transcript(messages) -> str:
             continue
         lines.append(f"{who}: {text}")
     body = "\n\n".join(lines)
-    if len(body) > 90000:
-        return body[:90000] + "\n\n[transcript truncated]"
+    if len(body) > limit:
+        if keep_tail:
+            return "[earlier part of the call omitted]\n\n" + body[-limit:]
+        return body[:limit] + "\n\n[transcript truncated]"
     return body
+
+
+def build_resume_prompt(
+    system: str,
+    history,
+    user_text: str,
+    duration: str = "fast",
+) -> str:
+    """Full context for a fresh agent when the previous agent session can't be resumed."""
+    nudge = _pacing_nudge(duration)
+    transcript = format_transcript(history, limit=60000, keep_tail=True)
+    return (
+        system
+        + "\n\n---\n"
+        + "The video call is already in progress. Here is everything said so far "
+        + "(Recruiter = you, Elena). Do not greet again and do not repeat questions "
+        + "that were already asked; continue naturally from the candidate's latest answer.\n\n"
+        + transcript
+        + "\n\n---\n"
+        + nudge
+        + "Candidate:\n"
+        + user_text
+    )
+
+
+_AUTH_ERROR_NAMES = {"AuthenticationError", "PermissionDeniedError"}
+
+
+def is_provider_auth_error(exc: BaseException) -> bool:
+    """True when the Cursor API rejected the key (invalid, revoked, no access)."""
+    seen = set()
+    cur = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        for cls in type(cur).__mro__:
+            if cls.__name__ in _AUTH_ERROR_NAMES:
+                return True
+        text = str(cur).lower()
+        if "invalid user api key" in text or text.startswith("unauthenticated"):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
 
 
 def build_debrief_prompt(
@@ -446,7 +491,7 @@ def build_debrief_prompt(
     if passed:
         stance = (
             f"The candidate PASSED the screen for {grade} {language}. "
-            "This is not a fail report. Show where a stronger answer would go deeper — "
+            "This is not a fail report. Show where a stronger answer would go deeper – "
             "even on questions that were already good enough."
         )
         summary_rule = (
@@ -490,7 +535,7 @@ Return ONLY a JSON object, no markdown fences, no extra text:
     {{
       "question": "the recruiter question, shortened",
       "status": "ok" | "weak" | "miss",
-      "expected": "what a solid {grade} answer should cover — concrete points, not a textbook essay",
+      "expected": "what a solid {grade} answer should cover – concrete points, not a textbook essay",
       "yours": "what the candidate actually said, 1–2 sentences",
       "why": "why this status, one or two sentences"
     }}
@@ -606,8 +651,19 @@ def prime_agent(api_key: str, cwd: str) -> str:
             return getattr(agent, "agent_id", "") or ""
 
 
-def recruiter_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = None) -> Tuple[str, str]:
-    """Send one recruiter turn via Cursor SDK. Returns (assistant_text, agent_id)."""
+def recruiter_turn(
+    api_key: str,
+    cwd: str,
+    prompt: str,
+    agent_id: Optional[str] = None,
+    fresh_prompt: Optional[str] = None,
+) -> Tuple[str, str]:
+    """Send one recruiter turn via Cursor SDK. Returns (assistant_text, agent_id).
+
+    prompt goes to the resumed agent. When there is no agent to resume (or resume
+    fails), a new agent is created and gets fresh_prompt, which must carry the full
+    system prompt and the conversation so far.
+    """
     from cursor_sdk import Agent, AgentOptions
 
     if agent_id:
@@ -617,17 +673,21 @@ def recruiter_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] 
                 prompt,
                 agent_id,
             )
-        except Exception:
-            pass
+        except Exception as resume_err:
+            if is_provider_auth_error(resume_err):
+                raise
 
+    first = fresh_prompt if fresh_prompt is not None else prompt
     try:
-        return _turn_with(Agent.create(_agent_options(api_key, cloud=True)), prompt, agent_id)
+        return _turn_with(Agent.create(_agent_options(api_key, cloud=True)), first, None)
     except Exception as cloud_err:
+        if is_provider_auth_error(cloud_err):
+            raise
         try:
             return _turn_with(
                 Agent.create(_agent_options(api_key, cwd, cloud=False)),
-                prompt,
-                agent_id,
+                first,
+                None,
             )
         except Exception:
             raise cloud_err
@@ -650,6 +710,8 @@ def quiz_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = Non
     try:
         return _turn_with(Agent.create(_agent_options(api_key, cwd, cloud=False)), prompt, agent_id)
     except Exception as local_err:
+        if is_provider_auth_error(local_err):
+            raise
         try:
             return _turn_with(Agent.create(_agent_options(api_key, cloud=True)), prompt, agent_id)
         except Exception:

@@ -25,8 +25,9 @@ cp .env.example .env   # заполните переменные
 
 | Переменная | Описание |
 |------------|----------|
-| `CONVERSATION_ADMIN_PASSWORD` | Пароль админки |
-| `CONVERSATION_SECRET_KEY` | Секрет Flask-сессий |
+| `CONVERSATION_ADMIN_PASSWORD` | Пароль админки. Без него админка отключена |
+| `CONVERSATION_SECRET_KEY` | Секрет Flask-сессий, обязателен: без него приложение не стартует. Длинная случайная строка, например `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `CONVERSATION_COOKIE_SECURE` | `0` только для локального запуска по http (по умолчанию cookie с флагом Secure) |
 | `CURSOR_API_KEY` | Ключ Cursor (или через админку → `data/settings.json`) |
 | `PORT` | Порт (по умолчанию 8020) |
 

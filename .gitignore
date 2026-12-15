@@ -9,3 +9,8 @@ data/user_bans.json
 data/workspaces/
 *.session
 .DS_Store
+data/admin_sessions.json
+data/key_status.json
+data/quiz_last_raw.txt
+*.bak-*
+*.tmp

@@ -3,23 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Conversation — симулятор технического собеседования</title>
+    <title>Conversation – симулятор технического собеседования</title>
     <meta name="description" content="Живой симулятор собеседования: выберите стек и грейд, рекрутер задаёт вопросы, реагирует на ответы и в конце говорит, берём вас или нет.">
     <link rel="canonical" href="{{ canonical }}">
     <meta name="robots" content="index, follow">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Conversation — симулятор технического собеседования">
+    <meta property="og:title" content="Conversation – симулятор технического собеседования">
     <meta property="og:description" content="Собеседование как в жизни: живой диалог с рекрутером, технические вопросы и вердикт в конце.">
     <meta property="og:url" content="{{ canonical }}">
     <meta property="og:site_name" content="Conversation">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="Conversation — симулятор технического собеседования">
+    <meta name="twitter:title" content="Conversation – симулятор технического собеседования">
     <meta name="twitter:description" content="Живой скрининг по стеку и грейду с вердиктом в конце звонка.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=11">
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@380;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=20261215">
 </head>
 <body>
     <div class="noise" aria-hidden="true"></div>
@@ -32,33 +32,33 @@
             Conversation
         </a>
         <nav class="top-nav">
-            <a class="is-on" href="{{ url_for('conv.index') }}">Собес</a>
-            {% if show_sheet %}<a href="{{ url_for('sheet_page') }}">Шпаргалка</a>{% endif %}
-            <a href="{{ url_for('quiz_page') }}">Тесты</a>
+            <a class="is-on" href="{{ url_for('conv.index') }}" data-i18n="navInterview">Собес</a>
+            {% if show_sheet %}<a href="{{ url_for('sheet_page') }}" data-i18n="navSheet">Шпаргалка</a>{% endif %}
+            <a href="{{ url_for('quiz_page') }}" data-i18n="navQuiz">Тесты</a>
         </nav>
     </header>
 
     <main id="stage-setup" class="setup">
         <div class="setup-inner">
-            <p class="eyebrow">Harbor Labs · live screening</p>
-            <h1>Собеседование,<br>как в жизни.</h1>
-            <p class="lede">Выберите направление, грейд и длительность. Рекрутер подключится к звонку, будет задавать вопросы, реагировать на ответы и в конце скажет, берём мы вас или нет.</p>
+            <p class="eyebrow" data-i18n="eyebrow">Harbor Labs · live screening</p>
+            <h1><span data-i18n="h1a">Собеседование,</span><br><span data-i18n="h1b">как в жизни.</span></h1>
+            <p class="lede" data-i18n="lede">Выберите направление, грейд и длительность. Рекрутер подключится к звонку, будет задавать вопросы, реагировать на ответы и в конце скажет, берём мы вас или нет.</p>
             <ul class="setup-points">
                 <li id="setup-time">15–20 минут</li>
                 <li id="setup-depth">Короткий скрининг</li>
-                <li>Вердикт в конце</li>
+                <li data-i18n="verdictPoint">Вердикт в конце</li>
             </ul>
 
             <section class="panel">
             <div class="field">
-                <span class="label">Язык общения</span>
+                <span class="label" data-i18n="spokenLabel">Язык общения</span>
                 <div class="chips" id="spoken-chips">
                     <button type="button" class="chip is-on" data-spoken="ru">Русский</button>
                     <button type="button" class="chip" data-spoken="en">English</button>
                 </div>
             </div>
             <div class="field">
-                <span class="label">Направление</span>
+                <span class="label" data-i18n="trackLabel">Направление</span>
                 <div class="chips" id="lang-chips">
                     {% for lang in languages %}
                     <button type="button" class="chip{% if loop.first %} is-on{% endif %}" data-lang="{{ lang }}">{{ lang }}</button>
@@ -66,7 +66,7 @@
                 </div>
             </div>
             <div class="field" id="grade-field">
-                <span class="label">Грейд</span>
+                <span class="label" data-i18n="gradeLabel">Грейд</span>
                 <div class="chips" id="grade-chips">
                     {% for g in grades %}
                     <button type="button" class="chip{% if g == 'Middle' %} is-on{% endif %}" data-grade="{{ g }}">{{ g }}</button>
@@ -74,7 +74,7 @@
                 </div>
             </div>
             <div class="field" id="level-field" hidden>
-                <span class="label">Уровень</span>
+                <span class="label" data-i18n="levelLabel">Уровень</span>
                 <div class="chips" id="level-chips">
                     {% for lv in english_levels %}
                     <button type="button" class="chip{% if lv == 'B1' %} is-on{% endif %}" data-level="{{ lv }}">{{ lv }}</button>
@@ -82,17 +82,15 @@
                 </div>
             </div>
             <div class="field">
-                <span class="label">Длительность</span>
+                <span class="label" data-i18n="durationLabel">Длительность</span>
                 <div class="chips" id="duration-chips">
-                    <button type="button" class="chip is-on" data-duration="fast">Быстрый</button>
-                    <button type="button" class="chip" data-duration="medium">Средний</button>
-                    <button type="button" class="chip" data-duration="long">Долгий</button>
+                    <button type="button" class="chip is-on" data-duration="fast" data-i18n="durFast">Быстрый</button>
+                    <button type="button" class="chip" data-duration="medium" data-i18n="durMedium">Средний</button>
+                    <button type="button" class="chip" data-duration="long" data-i18n="durLong">Долгий</button>
                 </div>
                 <p class="duration-hint" id="duration-hint">Как сейчас: короткий скрининг, 15–20 минут</p>
             </div>
-            <button type="button" id="btn-start" class="cta">
-                Войти в звонок
-            </button>
+            <button type="button" id="btn-start" class="cta" data-i18n="start">Войти в звонок</button>
                 <p id="setup-error" class="err" hidden></p>
             </section>
         </div>
@@ -102,18 +100,19 @@
         <aside class="recruiter">
             <div class="avatar-wrap">
                 <div class="avatar">EM</div>
-                <span class="live" id="live-dot">в эфире</span>
+                <span class="live" id="live-dot" data-i18n="live">в эфире</span>
             </div>
             <h2>Elena Morozova</h2>
             <p class="role" id="recruiter-role">Technical Recruiter · Harbor Labs</p>
             <p class="meta" id="call-meta"></p>
-            <p class="status" id="call-status">Слушает</p>
+            <p class="status" id="call-status" role="status" aria-live="polite">Слушает</p>
+            <button type="button" id="btn-leave" class="chip leave" data-i18n="leave">Завершить</button>
         </aside>
         <div class="thread-col">
             <div id="thread" class="thread" aria-live="polite"></div>
             <form id="reply-form" class="composer">
                 <textarea id="reply" rows="2" placeholder="Ваше сообщение..." maxlength="8000"></textarea>
-                <button type="submit" id="btn-send">Отправить</button>
+                <button type="submit" id="btn-send" data-i18n="send">Отправить</button>
             </form>
         </div>
     </section>
@@ -129,23 +128,23 @@
                 <div id="debrief-items" class="debrief-items"></div>
                 <p id="debrief-error" class="err" hidden></p>
             </div>
-            <button type="button" id="btn-again" class="cta ghost">Новое собеседование</button>
+            <button type="button" id="btn-again" class="cta ghost" data-i18n="again">Новое собеседование</button>
         </div>
     </section>
 
     <div id="stage-maintenance" class="maintenance" {% if has_key %}hidden{% endif %}>
         <div class="maintenance-card">
             <p class="eyebrow">Harbor Labs</p>
-            <h2>Технические работы</h2>
-            <p>Сейчас идут работы на линии. Загляните чуть позже — собеседования скоро снова откроются.</p>
+            <h2 data-i18n="maintTitle">Технические работы</h2>
+            <p data-i18n="maintBody">Сейчас идут работы на линии. Загляните чуть позже – собеседования скоро снова откроются.</p>
         </div>
     </div>
 
     <div id="stage-banned" class="maintenance" {% if not banned %}hidden{% endif %}>
         <div class="maintenance-card">
             <p class="eyebrow">Harbor Labs</p>
-            <h2>Доступ закрыт</h2>
-            <p>Этот адрес больше не может проходить собеседования.</p>
+            <h2 data-i18n="bannedTitle">Доступ закрыт</h2>
+            <p data-i18n="bannedBody">Этот адрес больше не может проходить собеседования.</p>
         </div>
     </div>
 
@@ -167,6 +166,6 @@
       }
     }
     </script>
-    <script src="{{ url_for('conv.static', filename='js/app.js') }}?v=13"></script>
+    <script src="{{ url_for('conv.static', filename='js/app.js') }}?v=20261215"></script>
 </body>
 </html>

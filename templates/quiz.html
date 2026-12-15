@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Тесты — Middle Python</title>
+    <title>Тесты – Middle Python</title>
     <meta name="description" content="Тест по Middle Python: GIL, структуры, asyncio, индексы, ACID и изоляция. Вопрос, варианты, сразу разбор. Можно сгенерировать новый набор.">
     <link rel="canonical" href="{{ canonical }}">
     <meta name="robots" content="index, follow">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Тесты — Middle Python">
+    <meta property="og:title" content="Тесты – Middle Python">
     <meta property="og:description" content="Проверка тем собеса Middle Python в формате теста: варианты ответа и короткий разбор.">
     <meta property="og:url" content="{{ canonical }}">
     <meta property="og:site_name" content="Conversation">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=11">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/quiz.css') }}?v=5">
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@380;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=20261215">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/quiz.css') }}?v=20261215">
 </head>
 <body class="is-quiz">
     <div class="noise" aria-hidden="true"></div>
@@ -63,6 +63,7 @@
                 <input id="quiz-count" type="number" min="5" max="25" value="10" {% if not has_key %}disabled{% endif %}>
                 <button type="submit" id="btn-create" class="cta" {% if not has_key %}disabled{% endif %}>Создать новый тест</button>
                 <p class="quiz-create-err" id="quiz-create-err" hidden></p>
+                <p class="quiz-create-err" id="quiz-maint" role="status" {% if has_key %}hidden{% endif %}>Технические работы: новые тесты и разборы от ИИ временно недоступны. Базовый набор работает как обычно.</p>
             </form>
         </aside>
 
@@ -71,7 +72,7 @@
                 <div class="setup-inner">
                     <p class="eyebrow">Harbor Labs · тест</p>
                     <h1 id="start-title">Middle Python,<br>в формате теста.</h1>
-                    <p class="lede">{% if show_sheet %}Те же темы, что на собесе и в шпаргалке: вопрос, четыре варианта, сразу видно где промах. Новый набор собирает ИИ — без вопросов, которые уже были.{% else %}Те же темы, что на собесе: вопрос, четыре варианта, сразу видно где промах. Новый набор собирает ИИ — без вопросов, которые уже были.{% endif %}</p>
+                    <p class="lede">{% if show_sheet %}Те же темы, что на собесе и в шпаргалке: вопрос, четыре варианта, сразу видно где промах. Новый набор собирает ИИ – без вопросов, которые уже были.{% else %}Те же темы, что на собесе: вопрос, четыре варианта, сразу видно где промах. Новый набор собирает ИИ – без вопросов, которые уже были.{% endif %}</p>
                     <ul class="setup-points">
                         <li id="start-count">{{ question_count }} вопроса</li>
                         <li>Варианты ответа</li>
@@ -122,6 +123,6 @@
     </div>
 
     <script id="quiz-data" type="application/json">{{ questions | tojson }}</script>
-    <script src="{{ url_for('conv.static', filename='js/quiz.js') }}?v=6"></script>
+    <script src="{{ url_for('conv.static', filename='js/quiz.js') }}?v=20261215"></script>
 </body>
 </html>

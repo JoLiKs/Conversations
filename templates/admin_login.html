@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Conversation — вход</title>
+    <title>Conversation – вход</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=6">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=6">
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@380;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=20261215">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=20261215">
 </head>
 <body>
     <div class="noise" aria-hidden="true"></div>
@@ -32,11 +32,14 @@
                 {% if error %}
                 <p class="err" role="alert">{{ error }}</p>
                 {% endif %}
+                {% if not disabled %}
                 <form class="admin-form" method="post" action="{{ url_for('conv.admin_login') }}" autocomplete="on">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <label class="label" for="password">Пароль</label>
                     <input class="admin-input" type="password" id="password" name="password" autocomplete="current-password" required placeholder="••••••••">
                     <button type="submit" class="cta">Войти</button>
                 </form>
+                {% endif %}
             </section>
         </div>
     </main>

@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Conversation — доступ закрыт</title>
+    <title>Conversation – доступ закрыт</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=6">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=6">
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@380;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=20261215">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=20261215">
 </head>
 <body>
     <div class="noise" aria-hidden="true"></div>
@@ -28,8 +28,8 @@
             <p class="eyebrow">Harbor Labs · locked</p>
             <h1>Доступ<br>закрыт.</h1>
             <p class="lede">
-                Слишком много неверных попыток. Этот IP и браузер заблокированы примерно на сутки
-                {% if hours or minutes %} (осталось {{ hours }} ч {{ minutes }} мин){% endif %}.
+                Слишком много неверных попыток. Вход в панель для этого IP и браузера закрыт
+                {% if days or hours or minutes %} (осталось {% if days %}{{ days }} дн. {% endif %}{{ hours }} ч {{ minutes }} мин){% endif %}.
             </p>
             <a class="cta ghost admin-back" href="{{ url_for('conv.index') }}">На главную</a>
         </div>

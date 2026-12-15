@@ -39,7 +39,7 @@
         if (!needle) {
             hint.textContent = "";
         } else if (visible === 0) {
-            hint.textContent = "Ничего не нашлось — попробуйте «GIL», «SMM», «BPMN» или «изоляция».";
+            hint.textContent = "Ничего не нашлось – попробуйте «GIL», «SMM», «BPMN» или «изоляция».";
         } else {
             hint.textContent = "Показано тем: " + visible;
         }

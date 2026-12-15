@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sheet — сводка тем на собес</title>
+    <title>Sheet – сводка тем на собес</title>
     <meta name="description" content="Сводка тем на собес: Middle Python, SMM и системный аналитик. Блоки раскрываются по нажатию.">
     <link rel="canonical" href="{{ canonical }}">
     <meta name="robots" content="index, follow">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Sheet — сводка тем на собес">
+    <meta property="og:title" content="Sheet – сводка тем на собес">
     <meta property="og:description" content="Подробный разбор тем собеса: Python, SMM, системный аналитик. Раскрываемые блоки.">
     <meta property="og:url" content="{{ canonical }}">
     <meta property="og:site_name" content="Conversation">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=9">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/sheet.css') }}?v=3">
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@380;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=20261215">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/sheet.css') }}?v=20261215">
 </head>
 <body class="is-sheet">
     <div class="noise" aria-hidden="true"></div>
@@ -40,7 +40,7 @@
         <div class="sheet-hero">
             <p class="eyebrow">Harbor Labs · шпаргалки</p>
             <h1>Сводка тем<br>на собес.</h1>
-            <p class="lede">Не чеклист из названий, а разбор: что ждут, где ловят, как отвечать. Нажмите блок — откроется тема. {{ topic_count }} тем · Python (включая сеть), SMM, системный аналитик.</p>
+            <p class="lede">Не чеклист из названий, а разбор: что ждут, где ловят, как отвечать. Нажмите блок – откроется тема. {{ topic_count }} тем · Python (включая сеть), SMM, системный аналитик.</p>
             <label class="sheet-search">
                 <span class="label">Поиск</span>
                 <input id="sheet-q" type="search" placeholder="GIL, SMM, BPMN, ACID, стейкхолдер…" autocomplete="off">
@@ -114,6 +114,6 @@
         {% endfor %}
     </main>
 
-    <script src="{{ url_for('conv.static', filename='js/sheet.js') }}?v=2"></script>
+    <script src="{{ url_for('conv.static', filename='js/sheet.js') }}?v=20261215"></script>
 </body>
 </html>

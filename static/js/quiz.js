@@ -36,6 +36,26 @@
     const endScore = document.getElementById("end-score");
     const missList = document.getElementById("miss-list");
     const btnDebrief = document.getElementById("btn-debrief");
+    const maintEl = document.getElementById("quiz-maint");
+    let maintenance = !!(maintEl && !maintEl.hidden);
+
+    function markMaintenance() {
+        maintenance = true;
+        if (maintEl) maintEl.hidden = false;
+        if (btnCreate) btnCreate.disabled = true;
+        if (countInput) countInput.disabled = true;
+    }
+
+    function isMaintenance(r, data) {
+        return r.status === 503 || (data && data.code === "maintenance");
+    }
+
+    function setTitleLines(el, first, second) {
+        el.textContent = "";
+        el.appendChild(document.createTextNode(first));
+        el.appendChild(document.createElement("br"));
+        el.appendChild(document.createTextNode(second));
+    }
 
     const baseTest = {
         id: "base",
@@ -175,6 +195,10 @@
                 }),
             });
             const data = await r.json().catch(() => ({}));
+            if (isMaintenance(r, data)) {
+                markMaintenance();
+                throw new Error("maintenance");
+            }
             if (!r.ok) throw new Error(data.error || "fail");
             explainText = (data.text || "").trim();
             if (!explainText) throw new Error("empty");
@@ -190,7 +214,9 @@
             }
         } catch (err) {
             if (explainDetail) {
-                explainDetail.textContent = "Не удалось собрать разбор. Попробуйте ещё раз.";
+                explainDetail.textContent = maintenance
+                    ? "Технические работы: разбор от ИИ временно недоступен."
+                    : "Не удалось собрать разбор. Попробуйте ещё раз.";
                 explainDetail.hidden = false;
             }
             if (btnExplainMore) {
@@ -227,12 +253,12 @@
     }
 
     function renderTabs() {
-        tabsEl.innerHTML = "";
+        tabsEl.replaceChildren();
         tests().forEach((test, i) => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "quiz-tab" + (test.id === activeId ? " is-on" : "");
-            btn.innerHTML = "";
+            btn.replaceChildren();
             const name = document.createElement("span");
             name.textContent = i === 0 ? test.title : test.title || "Тест " + (i + 1);
             const meta = document.createElement("small");
@@ -249,9 +275,9 @@
         const n = (test.questions || []).length;
         startCount.textContent = countLabel(n);
         if (test.id === "base") {
-            startTitle.innerHTML = "Middle Python,<br>в формате теста.";
+            setTitleLines(startTitle, "Middle Python,", "в формате теста.");
         } else if (testSubject(test) === "english") {
-            startTitle.innerHTML = "English · " + testLevel(test) + ",<br>в формате теста.";
+            setTitleLines(startTitle, "English · " + testLevel(test) + ",", "в формате теста.");
         } else {
             startTitle.textContent = test.title;
         }
@@ -280,7 +306,7 @@
         code = (code || "").trim();
         if (!code) return { q, code };
         if (q.includes(code)) {
-            q = q.replace(code, "").trim().replace(/[\s:—–-]+$/, "");
+            q = q.replace(code, "").trim().replace(/[\s:––-]+$/, "");
         } else {
             const qLines = q.split("\n");
             const codeLines = code.split("\n");
@@ -336,7 +362,7 @@
         resetExplain();
         btnNext.hidden = true;
         btnNext.textContent = index + 1 === deck.length ? "Результат" : "Дальше";
-        opts.innerHTML = "";
+        opts.replaceChildren();
         item.choices.forEach((text, i) => {
             const btn = document.createElement("button");
             btn.type = "button";
@@ -385,14 +411,14 @@
             btnDebrief.textContent = "Где не так";
         }
         missList.hidden = true;
-        missList.innerHTML = "";
+        missList.replaceChildren();
         improvements = [];
         hireVerdict = false;
 
         if (perfect) {
             endCard.classList.add("hire");
             endTitle.textContent = "Все ответы верны";
-            endBody.textContent = "Тест пройден без ошибок — разбор не нужен.";
+            endBody.textContent = "Тест пройден без ошибок – разбор не нужен.";
             if (endScore) {
                 endScore.hidden = false;
                 endScore.classList.remove("is-wait");
@@ -425,7 +451,7 @@
     }
 
     function fillMissList() {
-        missList.innerHTML = "";
+        missList.replaceChildren();
         const hasImp = improvements.length > 0;
         const hasMiss = misses.length > 0;
         if (!hasImp && !hasMiss) {
@@ -473,6 +499,7 @@
                 }),
             });
             const data = await r.json().catch(() => ({}));
+            if (isMaintenance(r, data)) markMaintenance();
             if (!r.ok) throw new Error(data.error || "fail");
             const hire = data.verdict === "hire";
             hireVerdict = hire;
@@ -564,6 +591,10 @@
                 }),
             });
             const data = await r.json().catch(() => ({}));
+            if (isMaintenance(r, data)) {
+                markMaintenance();
+                throw new Error("");
+            }
             if (!r.ok) {
                 throw new Error(data.error || "Не удалось собрать тест.");
             }
@@ -580,11 +611,11 @@
             saveGenerated();
             selectTest(next.id);
         } catch (err) {
-            showCreateError(err.message || "Не удалось собрать тест.");
+            showCreateError(maintenance ? "" : (err.message || "Не удалось собрать тест."));
         } finally {
             creating = false;
-            btnCreate.disabled = false;
-            countInput.disabled = false;
+            btnCreate.disabled = maintenance;
+            countInput.disabled = maintenance;
             btnCreate.textContent = old;
         }
     }

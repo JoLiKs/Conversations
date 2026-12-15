@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Conversation — панель</title>
+    <title>Conversation – панель</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@380;500;600&display=swap" rel="stylesheet">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=11">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=9">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=20261215">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=20261215">
 </head>
 <body class="admin-body">
     <div class="noise" aria-hidden="true"></div>
@@ -28,6 +29,7 @@
             <button type="button" class="chip" data-tab="key">Ключ</button>
         </nav>
         <form method="post" action="{{ url_for('conv.admin_logout') }}" class="admin-logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="chip">Выйти</button>
         </form>
     </header>
@@ -45,7 +47,7 @@
                 <div id="viewer-empty" class="viewer-empty">
                     <p class="eyebrow">Монитор</p>
                     <h2>Выберите диалог</h2>
-                    <p>Слева — открытые окна в реальном времени. История хранит все собеседования.</p>
+                    <p>Слева – открытые окна в реальном времени. История хранит все собеседования.</p>
                 </div>
                 <div id="viewer" hidden>
                     <div class="viewer-meta">
@@ -68,7 +70,7 @@
             <div class="setup-inner bans-inner">
                 <p class="eyebrow">Доступ</p>
                 <h1>Блокировки</h1>
-                <p class="lede">Блокировка берётся из открытого диалога — IP вводить не нужно. Здесь можно снять бан.</p>
+                <p class="lede">Блокировка берётся из открытого диалога – IP вводить не нужно. Здесь можно снять бан.</p>
                 <div id="bans-list" class="session-list bans-list"></div>
             </div>
         </section>
@@ -79,7 +81,8 @@
                 <h1>Сайт и ключ</h1>
                 <p class="lede">
                     {% if has_key %}Сейчас сохранён: <span class="mono">{{ key_masked }}</span>
-                    {% else %}Ключ ещё не задан — собеседования не запустятся.{% endif %}
+                    {% if key_rejected %}<br><strong class="err">Cursor отклонил этот ключ: на сайте показаны «Технические работы». Сохраните рабочий ключ.</strong>{% endif %}
+                    {% else %}Ключ ещё не задан – собеседования не запустятся.{% endif %}
                 </p>
                 <section class="panel">
                     <label class="label" for="api-key">Новый ключ</label>
@@ -96,6 +99,6 @@
         </section>
     </main>
 
-    <script src="{{ url_for('conv.static', filename='js/admin.js') }}?v=11"></script>
+    <script src="{{ url_for('conv.static', filename='js/admin.js') }}?v=20261215"></script>
 </body>
 </html>

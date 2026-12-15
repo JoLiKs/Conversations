@@ -167,7 +167,7 @@ body.is-quiz .end {
 }
 
 .quiz-q {
-    font-family: Fraunces, Georgia, serif;
+    font-family: Literata, Georgia, serif;
     font-weight: 650;
     font-size: clamp(1.35rem, 3vw, 1.7rem);
     letter-spacing: -0.03em;

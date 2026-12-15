@@ -15,12 +15,12 @@ QUESTIONS = [
             "asyncio занимает GIL на всё время event loop",
         ],
         "answer": 0,
-        "why": "GIL — мьютекс CPython: байткод в один момент держит один поток. I/O и часть C-расширений его отпускают, чистый Python-счёт — нет.",
+        "why": "GIL – мьютекс CPython: байткод в один момент держит один поток. I/O и часть C-расширений его отпускают, чистый Python-счёт – нет.",
     },
     {
         "id": "gil-lang",
         "topic": "GIL",
-        "q": "GIL — это свойство чего?",
+        "q": "GIL – это свойство чего?",
         "choices": [
             "Языка Python: любой интерпретатор обязан его иметь",
             "CPython: у PyPy и Jython другая модель",
@@ -36,12 +36,12 @@ QUESTIONS = [
         "q": "Что верно про asyncio и GIL?",
         "choices": [
             "asyncio снимает GIL и параллелит CPU на ядрах",
-            "asyncio обходит GIL, потому что корутины — не потоки",
+            "asyncio обходит GIL, потому что корутины – не потоки",
             "asyncio GIL не снимает: это конкурентность I/O в одном потоке",
             "gather запускает каждую корутину в своём процессе",
         ],
         "answer": 2,
-        "why": "Один поток, кооперативное переключение на await. CPU-bound внутри корутины стопорит весь loop. Для CPU — процессы или C-расширение.",
+        "why": "Один поток, кооперативное переключение на await. CPU-bound внутри корутины стопорит весь loop. Для CPU – процессы или C-расширение.",
     },
     {
         "id": "asyncio-sleep",
@@ -54,14 +54,14 @@ QUESTIONS = [
             "Снимет GIL и поспит в другом потоке",
         ],
         "answer": 1,
-        "why": "sleep из time — синхронный. Нужен await asyncio.sleep или asyncio.to_thread / executor для sync-кода.",
+        "why": "sleep из time – синхронный. Нужен await asyncio.sleep или asyncio.to_thread / executor для sync-кода.",
     },
     {
         "id": "intern-is",
         "topic": "Память",
-        "q": "Почему a is b для a = 256; b = 256 часто True, а для 257 — уже нельзя полагаться?",
+        "q": "Почему a is b для a = 256; b = 256 часто True, а для 257 – уже нельзя полагаться?",
         "choices": [
-            "256 влезает в байт, 257 — нет",
+            "256 влезает в байт, 257 – нет",
             "Малые int интернируются, is проверяет идентичность, не значение",
             "Оператор is для int запрещён с 3.11",
             "== для int всегда медленнее is, поэтому 257 сравнивают is",
@@ -77,7 +77,7 @@ QUESTIONS = [
             "Каждый вызов создаёт новый список, функция бесполезна",
             "Дефолт создаётся один раз, список накапливает 1",
             "append вернёт None и сломает return",
-            "Пустой список нельзя использовать как дефолт — SyntaxError",
+            "Пустой список нельзя использовать как дефолт – SyntaxError",
         ],
         "answer": 1,
         "why": "Дефолты считаются в момент def, не вызова. Пишут xs=None и xs = [] if xs is None else xs.",
@@ -85,7 +85,7 @@ QUESTIONS = [
     {
         "id": "hash-list",
         "topic": "hash / ==",
-        "q": "Почему список нельзя положить ключом в dict, а кортеж чисел — можно?",
+        "q": "Почему список нельзя положить ключом в dict, а кортеж чисел – можно?",
         "choices": [
             "list не поддерживает ==",
             "Ключ должен быть хэшируемым; hash списка нестабилен, если его менять",
@@ -106,7 +106,7 @@ QUESTIONS = [
             "tuple: неизменяемость защитит очередь",
         ],
         "answer": 1,
-        "why": "list.pop(0) — O(n), сдвиг хвоста. У deque append/popleft O(1). Индекс в середине у deque наоборот дорогой.",
+        "why": "list.pop(0) – O(n), сдвиг хвоста. У deque append/popleft O(1). Индекс в середине у deque наоборот дорогой.",
     },
     {
         "id": "set-in",
@@ -114,12 +114,12 @@ QUESTIONS = [
         "q": "Много раз проверяете «этот id уже видели?». Что выбрать?",
         "choices": [
             "list и оператор in",
-            "set (или dict) — средний in это O(1)",
+            "set (или dict) – средний in это O(1)",
             "deque: in слева O(1)",
             "tuple: in ускоряется, потому что он неизменяемый",
         ],
         "answer": 1,
-        "why": "in по list/deque — линейный. set/dict — хэш, среднее O(1). Это как раз выбор структуры под частую операцию.",
+        "why": "in по list/deque – линейный. set/dict – хэш, среднее O(1). Это как раз выбор структуры под частую операцию.",
     },
     {
         "id": "late-bind",
@@ -127,10 +127,10 @@ QUESTIONS = [
         "code": "funcs = [lambda x: x * i for i in range(3)]\nfuncs[0](2)",
         "q": "Что вернёт этот код и почему?",
         "choices": [
-            "0 — i захватилось в момент создания лямбды",
-            "4 — все лямбды видят последнее i, поздняя привязка",
+            "0 – i захватилось в момент создания лямбды",
+            "4 – все лямбды видят последнее i, поздняя привязка",
             "TypeError: i не в области видимости",
-            "2 — range уже исчерпан, i сбрасывается в 1",
+            "2 – range уже исчерпан, i сбрасывается в 1",
         ],
         "answer": 1,
         "why": "Замыкание держит ячейку, не снимок. После цикла i == 2, 2 * 2 = 4. Фиксируют default: lambda x, i=i: x * i.",
@@ -146,7 +146,7 @@ QUESTIONS = [
             "Чтобы можно было навесить несколько декораторов",
         ],
         "answer": 1,
-        "why": "Без wraps инспекция, логи, FastAPI/OpenAPI видят wrapper. Декоратор с аргументами — это фабрика: @retry(3) → retry(3)(fn).",
+        "why": "Без wraps инспекция, логи, FastAPI/OpenAPI видят wrapper. Декоратор с аргументами – это фабрика: @retry(3) → retry(3)(fn).",
     },
     {
         "id": "mro-super",
@@ -185,7 +185,7 @@ QUESTIONS = [
             "больше daemon-потоков",
         ],
         "answer": 1,
-        "why": "У каждого процесса свой интерпретатор и свой GIL. ThreadPool — для I/O. Аргументы в процесс должны pickle-иться.",
+        "why": "У каждого процесса свой интерпретатор и свой GIL. ThreadPool – для I/O. Аргументы в процесс должны pickle-иться.",
     },
     {
         "id": "btree-like",
@@ -211,7 +211,7 @@ QUESTIONS = [
             "WHERE b = 2 AND c = 3 без a",
         ],
         "answer": 1,
-        "why": "Самый левый префикс: (a, b, c) работает, когда в предикате есть a, затем b. Голый b/c — нет, пока нет отдельного индекса.",
+        "why": "Самый левый префикс: (a, b, c) работает, когда в предикате есть a, затем b. Голый b/c – нет, пока нет отдельного индекса.",
     },
     {
         "id": "acid-c",
@@ -224,7 +224,7 @@ QUESTIONS = [
             "Параллельные транзакции не видят друг друга никогда",
         ],
         "answer": 1,
-        "why": "Движок держит PK/FK/UNIQUE/CHECK. «Баланс не отрицательный» сам не появится. Durability — про COMMIT и WAL, Isolation — про параллелизм. Consistency в CAP — про другое.",
+        "why": "Движок держит PK/FK/UNIQUE/CHECK. «Баланс не отрицательный» сам не появится. Durability – про COMMIT и WAL, Isolation – про параллелизм. Consistency в CAP – про другое.",
     },
     {
         "id": "pg-default",
@@ -237,7 +237,7 @@ QUESTIONS = [
             "Serializable",
         ],
         "answer": 1,
-        "why": "Дефолт — Read Committed: каждый statement видит снимок на свой старт. Dirty read в Postgres нет даже на RU (он равен RC).",
+        "why": "Дефолт – Read Committed: каждый statement видит снимок на свой старт. Dirty read в Postgres нет даже на RU (он равен RC).",
     },
     {
         "id": "dirty-read",
@@ -245,12 +245,12 @@ QUESTIONS = [
         "q": "Что такое dirty read?",
         "choices": [
             "Повторный SELECT той же строки увидел чужой COMMIT",
-            "Прочитали чужое ещё не закоммиченное изменение — а там ROLLBACK",
+            "Прочитали чужое ещё не закоммиченное изменение – а там ROLLBACK",
             "INSERT другой транзакции попал в ваш диапазон WHERE",
             "Два UPDATE одной строки, итог как будто один потерялся",
         ],
         "answer": 1,
-        "why": "Non-repeatable — чужой COMMIT между двумя чтениями строки. Phantom — новые строки по условию. Lost update — оба прочитали, оба записали, один апдейт стёрт.",
+        "why": "Non-repeatable – чужой COMMIT между двумя чтениями строки. Phantom – новые строки по условию. Lost update – оба прочитали, оба записали, один апдейт стёрт.",
     },
     {
         "id": "write-skew",
@@ -263,7 +263,7 @@ QUESTIONS = [
             "Это нормально для MVCC, VACUUM починит",
         ],
         "answer": 1,
-        "why": "Каждая транзакция валидна на своём снимке, вместе инвариант мёртв. RR/snapshot это не ловит. Postgres Serializable (SSI) абортит одну (40001) — приложение повторяет.",
+        "why": "Каждая транзакция валидна на своём снимке, вместе инвариант мёртв. RR/snapshot это не ловит. Postgres Serializable (SSI) абортит одну (40001) – приложение повторяет.",
     },
     {
         "id": "skip-locked",
@@ -276,16 +276,16 @@ QUESTIONS = [
             "Это единственный способ bypass GIL в SQL",
         ],
         "answer": 1,
-        "why": "FOR UPDATE блокирует строки до COMMIT. SKIP LOCKED не встаёт в очередь на чужой лок — параллельные воркеры разбирают разные задачи.",
+        "why": "FOR UPDATE блокирует строки до COMMIT. SKIP LOCKED не встаёт в очередь на чужой лок – параллельные воркеры разбирают разные задачи.",
     },
     {
         "id": "nplus1",
         "topic": "SQL",
         "q": "Список заказов, для каждого отдельный SELECT клиента. Как это называют и чем лечат на Middle?",
         "choices": [
-            "Seq scan — добавить индекс на client_id и всё",
+            "Seq scan – добавить индекс на client_id и всё",
             "N+1: JOIN, IN / ANY или eager load ORM (selectinload / joinedload)",
-            "Write skew — Serializable",
+            "Write skew – Serializable",
             "Это нормальный cache-aside",
         ],
         "answer": 1,
@@ -299,10 +299,10 @@ QUESTIONS = [
             "GET можно использовать для удаления, если вернуть 204",
             "GET безопасный и идемпотентный; POST повтор может создать второй ресурс",
             "PUT никогда не идемпотентен, в отличие от POST",
-            "401 значит «аутентифицирован, но нельзя», 403 — «не представился»",
+            "401 значит «аутентифицирован, но нельзя», 403 – «не представился»",
         ],
         "answer": 1,
-        "why": "Удаление через GET — ловушка. PUT — идемпотентная замена. 401 не аутентифицирован, 403 нельзя. Идемпотентность POST — ключ или unique constraint.",
+        "why": "Удаление через GET – ловушка. PUT – идемпотентная замена. 401 не аутентифицирован, 403 нельзя. Идемпотентность POST – ключ или unique constraint.",
     },
     {
         "id": "stampede",
@@ -323,12 +323,12 @@ QUESTIONS = [
         "q": "Чем TCP принципиально отличается от UDP для бэкенда?",
         "choices": [
             "TCP быстрее UDP, поэтому его ставят на API",
-            "TCP даёт поток с порядком и повторной передачей; UDP — датаграммы без гарантий",
-            "UDP умеет TLS, TCP — нет",
+            "TCP даёт поток с порядком и повторной передачей; UDP – датаграммы без гарантий",
+            "UDP умеет TLS, TCP – нет",
             "Разницы нет: HTTP одинаково едет по обоим",
         ],
         "answer": 1,
-        "why": "HTTP/1.1 и Postgres обычно на TCP. DNS и HTTP/3/QUIC — UDP. Потеря пакета в UDP приложение чинит само.",
+        "why": "HTTP/1.1 и Postgres обычно на TCP. DNS и HTTP/3/QUIC – UDP. Потеря пакета в UDP приложение чинит само.",
     },
     {
         "id": "keepalive-pool",
@@ -341,7 +341,7 @@ QUESTIONS = [
             "Keep-alive нужен только WebSocket",
         ],
         "answer": 1,
-        "why": "Короткие коннекты жрут рукопожатие и плодят TIME_WAIT. Session / Client с пулом — базовая гигиена.",
+        "why": "Короткие коннекты жрут рукопожатие и плодят TIME_WAIT. Session / Client с пулом – базовая гигиена.",
     },
     {
         "id": "tls-terminate",
@@ -354,7 +354,7 @@ QUESTIONS = [
             "TLS живёт только в DNS",
         ],
         "answer": 1,
-        "why": "Кто терминирует — тот проверяет сертификат и видит тело запроса. Приложение за nginx часто говорит по HTTP внутри контура.",
+        "why": "Кто терминирует – тот проверяет сертификат и видит тело запроса. Приложение за nginx часто говорит по HTTP внутри контура.",
     },
     {
         "id": "net-timeout",
@@ -367,7 +367,7 @@ QUESTIONS = [
             "Без таймаута не работает TLS",
         ],
         "answer": 1,
-        "why": "Connect и read — разные оси. Без deadline кассада: один мёртвый сервис кладёт ваш. Retry POST без идемпотентности — отдельная ловушка.",
+        "why": "Connect и read – разные оси. Без deadline кассада: один мёртвый сервис кладёт ваш. Retry POST без идемпотентности – отдельная ловушка.",
     },
 ]
 
@@ -474,7 +474,7 @@ def _strip_code_from_q(q: str, code: str) -> str:
     norm_code = _collapse_ws(code)
     if norm_code and norm_code in _collapse_ws(q):
         parts = _collapse_ws(q).split(norm_code, 1)
-        return parts[0].strip(" :—–-") + (" " + parts[1].strip() if len(parts) > 1 and parts[1].strip() else "")
+        return parts[0].strip(" :––-") + (" " + parts[1].strip() if len(parts) > 1 and parts[1].strip() else "")
     return q
 
 
@@ -514,7 +514,7 @@ def _normalize_question_code(q: str, code: str) -> tuple:
     else:
         q = _strip_code_from_q(q, code)
         q = _CODE_FENCE_RE.sub("", q).strip()
-    q = re.sub(r"[\s:—–-]+$", "", q).strip()
+    q = re.sub(r"[\s:––-]+$", "", q).strip()
     q = re.sub(r"\n{3,}", "\n\n", q)
     if code and (not q or len(q) < 8):
         q = "Что вернёт этот код и почему?"
@@ -543,7 +543,7 @@ def _build_python_quiz_prompt(count: int, used) -> str:
     banned = _banned_stems(used, "python")
     return f"""Write a NEW Middle Python quiz in Russian. JSON only, no markdown fences.
 
-Exactly {count} questions — the questions array MUST have {count} items, not fewer.
+Exactly {count} questions – the questions array MUST have {count} items, not fewer.
 Mix topics: {_QUIZ_TOPICS}
 
 Do NOT reuse these stems (no paraphrase either):
@@ -553,7 +553,7 @@ Each item: 4 plausible choices, one correct, short why.
 Middle difficulty. Code optional, max 5 lines.
 
 If code is needed: put the snippet ONLY in "code", never in "q".
-In "q" refer briefly: "Что вернёт этот код?", "Что выведет программа?" — no code in "q".
+In "q" refer briefly: "Что вернёт этот код?", "Что выведет программа?" – no code in "q".
 
 {{
   "title": "короткое название",
@@ -580,17 +580,17 @@ def _build_english_quiz_prompt(count: int, used, level: str) -> str:
     return f"""Write a NEW English language learning quiz for CEFR level {level}.
 Quiz UI language: Russian (instructions in "q" and "why"). JSON only, no markdown fences.
 
-Exactly {count} questions — the questions array MUST have {count} items, not fewer.
+Exactly {count} questions – the questions array MUST have {count} items, not fewer.
 Level {level}. Mix grammar, vocabulary, usage, collocations: {topics}
 
 Use English in choices and in short example sentences. "q" and "why" in Russian.
-No code field needed — leave "code" empty.
+No code field needed – leave "code" empty.
 
 Do NOT reuse these stems (no paraphrase either):
 {banned}
 
 Each item: 4 plausible choices, one correct, short why in Russian.
-Difficulty calibrated to {level} — not easier, not harder.
+Difficulty calibrated to {level} – not easier, not harder.
 
 {{
   "title": "English · {level}",
@@ -747,7 +747,7 @@ def build_quiz_verdict_prompt(
         yours = str(row.get("yours") or "").strip()[:220]
         expected = str(row.get("expected") or "").strip()[:220]
         lines.append(
-            f"{i}. [{mark}] {topic} — {q}\n   chose: {yours}\n   need: {expected}"
+            f"{i}. [{mark}] {topic} – {q}\n   chose: {yours}\n   need: {expected}"
         )
         if len(lines) >= 30:
             break
@@ -783,7 +783,7 @@ Answers:
 {bar}
 Fail (reject) if most answers are wrong or core gaps show up.
 
-List where the answer could be stronger — focus on misses and thin correct picks.
+List where the answer could be stronger – focus on misses and thin correct picks.
 Include 3–8 improvements for the worst gaps only.
 Do not invent questions that were not in the log.
 
@@ -902,7 +902,7 @@ Short note from the quiz: {why or "(none)"}
 {prev_block}
 {task}
 
-Write in Russian, 4–8 short sentences, plain language. No markdown, no JSON, no bullet list — just flowing text.
+Write in Russian, 4–8 short sentences, plain language. No markdown, no JSON, no bullet list – just flowing text.
 """
 
 

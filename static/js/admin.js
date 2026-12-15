@@ -53,7 +53,7 @@
     }
 
     function formatTrack(row) {
-        return [row.language || "—", row.grade || "—", durationLabel(row)]
+        return [row.language || "–", row.grade || "–", durationLabel(row)]
             .filter(Boolean)
             .join(" · ");
     }
@@ -84,19 +84,37 @@
         return hay.includes(q);
     }
 
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrf = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
     async function api(path, opts) {
         const r = await fetch("/conversation/admin/api" + path, {
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
             ...(opts || {}),
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
         });
-        if (r.status === 401 || r.status === 403) {
+        const data = await r.json().catch(() => ({}));
+        if (r.status === 403 && data.code === "csrf") {
+            window.location.reload();
+            throw new Error("auth");
+        }
+        if (r.status === 401 || r.status === 403 || r.status === 503) {
             window.location.href = "/conversation/admin";
             throw new Error("auth");
         }
-        const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "Ошибка");
         return data;
+    }
+
+    function node(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text != null) el.textContent = text;
+        return el;
+    }
+
+    function emptyNote(text) {
+        return node("p", "session-empty", text);
     }
 
     function currentRows() {
@@ -121,30 +139,37 @@
             searchEl.hidden = false;
         }
 
+        listEl.replaceChildren();
         if (!rows.length) {
-            listEl.innerHTML = '<p class="session-empty">' +
-                (tab === "live"
-                    ? "Откройте собеседование на сайте — оно появится здесь сразу."
-                    : "Пока нет сохранённых диалогов.") +
-                "</p>";
+            listEl.appendChild(
+                emptyNote(
+                    tab === "live"
+                        ? "Откройте собеседование на сайте – оно появится здесь сразу."
+                        : "Пока нет сохранённых диалогов."
+                )
+            );
             return;
         }
 
-        listEl.innerHTML = rows
-            .map((row) => {
-                const on = row.sid === selectedSid ? " is-on" : "";
-                const liveDot = row.live ? '<span class="dot"></span>' : "";
-                return (
-                    '<button type="button" class="session-item' + on + '" data-sid="' + row.sid + '">' +
-                    "<strong>" + liveDot + formatTrack(row) +
-                    (row.banned ? " · бан" : "") + "</strong>" +
-                    "<span>" + statusLabel(row) + " · " + (row.message_count || 0) + " сообщ. · " +
-                    relTime(row.updated_at || row.last_seen) + "</span>" +
-                    "<em>" + (row.preview || "Диалог только начался") + "</em>" +
-                    "</button>"
-                );
-            })
-            .join("");
+        rows.forEach((row) => {
+            const btn = node("button", "session-item" + (row.sid === selectedSid ? " is-on" : ""));
+            btn.type = "button";
+            btn.dataset.sid = String(row.sid || "");
+            const strong = node("strong");
+            if (row.live) strong.appendChild(node("span", "dot"));
+            strong.appendChild(document.createTextNode(formatTrack(row) + (row.banned ? " · бан" : "")));
+            btn.appendChild(strong);
+            btn.appendChild(
+                node(
+                    "span",
+                    null,
+                    statusLabel(row) + " · " + (row.message_count || 0) + " сообщ. · " +
+                        relTime(row.updated_at || row.last_seen)
+                )
+            );
+            btn.appendChild(node("em", null, row.preview || "Диалог только начался"));
+            listEl.appendChild(btn);
+        });
     }
 
     function renderThread(session) {
@@ -178,7 +203,7 @@
         const sig = JSON.stringify(session.messages || []);
         if (sig !== renderedSig) {
             renderedSig = sig;
-            viewerThread.innerHTML = "";
+            viewerThread.replaceChildren();
             (session.messages || []).forEach((msg) => {
                 const div = document.createElement("div");
                 div.className = "bubble " + (msg.role === "candidate" ? "candidate" : "recruiter");
@@ -224,24 +249,25 @@
     }
 
     function renderBans() {
+        bansList.replaceChildren();
         if (!bans.length) {
-            bansList.innerHTML = '<p class="session-empty">Пока никого не блокировали. Откройте диалог и нажмите «Заблокировать».</p>';
+            bansList.appendChild(emptyNote("Пока никого не блокировали. Откройте диалог и нажмите «Заблокировать»."));
             return;
         }
-        bansList.innerHTML = bans
-            .map((row) => {
-                const who = [row.language, row.grade].filter(Boolean).join(" · ") || "Участник";
-                const when = relTime(row.blocked_at);
-                const ip = String(row.ip || "").replace(/"/g, "");
-                return (
-                    '<div class="session-item ban-item">' +
-                    "<div><strong>" + who + "</strong><span>" + (when ? "с " + when : "заблокирован") +
-                    "</span></div>" +
-                    '<button type="button" class="chip" data-unban="' + ip + '">Разблокировать</button>' +
-                    "</div>"
-                );
-            })
-            .join("");
+        bans.forEach((row) => {
+            const who = [row.language, row.grade].filter(Boolean).join(" · ") || "Участник";
+            const when = relTime(row.blocked_at);
+            const item = node("div", "session-item ban-item");
+            const info = node("div");
+            info.appendChild(node("strong", null, who));
+            info.appendChild(node("span", null, when ? "с " + when : "заблокирован"));
+            item.appendChild(info);
+            const btn = node("button", "chip", "Разблокировать");
+            btn.type = "button";
+            btn.dataset.unban = String(row.ip || "");
+            item.appendChild(btn);
+            bansList.appendChild(item);
+        });
     }
 
     document.querySelector(".admin-tabs").addEventListener("click", (e) => {
