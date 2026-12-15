@@ -14,6 +14,10 @@ Control endpoints (only from 127.0.0.1):
         mark that upstream bad, close its tunnels; every slot that used it
         moves to another one (the app calls this on a region refusal,
         a network error or a stalled call)
+  GET  /_claim?slot=s1   the app is about to use an idle slot: give it its
+                          own upstream if it shares one while a free one exists
+  GET  /_probe?slot=s1   fresh TLS handshake to Cursor through the slot's
+                          upstream (tells a dead upstream from a slow answer)
   GET  /_status[?slot=s1]
         JSON: the slot's upstream, seconds since it last received data,
         open tunnels; pool sizes
@@ -24,6 +28,7 @@ import ipaddress
 import json
 import logging
 import os
+import ssl
 import struct
 import subprocess
 import time
@@ -42,6 +47,7 @@ LOW_WATER = 3            # fewer live upstreams than this: start a refill at onc
 BAD_TTL_CONNECT = 300    # upstream could not open a tunnel
 BAD_TTL_ROTATE = 1800    # app reported region refusal / failure / stall through it
 ALLOWED_PORTS = {443}
+PROBE_TIMEOUT = float(os.environ.get("CPROXY_PROBE_TIMEOUT", "10"))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("cproxy")
@@ -55,6 +61,7 @@ class Pool:
         self.slot_up = {}     # slot -> upstream url
         self.last_rx = {}     # slot -> time data last came from the upstream
         self.open = {}        # slot -> open tunnels
+        self.slot_tunnels = {}  # slot -> set of writers (to move an idle slot)
         self.tunnels = {}     # upstream url -> set of writers
         self._last_refill = 0.0
         try:
@@ -125,6 +132,35 @@ class Pool:
                 load[u] += 1
         return sorted(live, key=lambda u: (load[u], live.index(u)))
 
+    def claim(self, slot):
+        """Called by the app when a slot is idle (no call in flight on it).
+
+        Moves the slot to its own upstream if it shares one with another slot
+        while a free live upstream exists, or if its upstream left the pool.
+        Only this idle slot's tunnels are closed; the bridge reconnects.
+        """
+        live = self.alive()
+        mine = self.slot_up.get(slot)
+        if not live:
+            return mine
+        load = {u: 0 for u in live}
+        for s, u in self.slot_up.items():
+            if s != slot and u in load:
+                load[u] += 1
+        best = min(live, key=lambda u: (load[u], live.index(u)))
+        if mine in live and not (load[mine] > 0 and load[best] == 0):
+            return mine
+        self.slot_up[slot] = best
+        closed = 0
+        for w in list(self.slot_tunnels.pop(slot, ())):
+            try:
+                w.close()
+                closed += 1
+            except Exception:
+                pass
+        log.info("slot %s moved %s -> %s (closed %d idle tunnels)", slot, mine, best, closed)
+        return best
+
     def mark_bad(self, url, ttl, reason):
         if not url:
             return
@@ -193,6 +229,29 @@ async def open_upstream(url, host, port):
     except Exception:
         writer.close()
         raise
+
+
+async def probe(slot):
+    """Open a fresh TLS connection to Cursor through the slot's upstream.
+
+    Silence on a tunnel is normal while the model thinks; a failed probe is
+    what tells a dead upstream from a slow answer.
+    """
+    url = POOL.slot_up.get(slot)
+    if not url:
+        return {"ok": False, "error": "slot has no upstream"}
+    t = time.time()
+    try:
+        async def _go():
+            r, w = await open_upstream(url, "api2.cursor.sh", 443)
+            try:
+                await w.start_tls(ssl.create_default_context(), server_hostname="api2.cursor.sh")
+            finally:
+                w.close()
+        await asyncio.wait_for(_go(), PROBE_TIMEOUT)
+        return {"ok": True, "upstream": url, "ms": int((time.time() - t) * 1000)}
+    except Exception as e:
+        return {"ok": False, "upstream": url, "error": f"{type(e).__name__}: {e}"[:200]}
 
 
 async def pipe(src, dst, slot=None):
@@ -268,6 +327,11 @@ async def handle(reader, writer):
                     rotated = used
                 POOL.slot_up.pop(slot, None)
                 _respond(writer, 200, "OK", json.dumps({"rotated_from": rotated, **_status(slot)}).encode(), "application/json")
+            elif u.path == "/_claim" and slot:
+                cur = POOL.claim(slot)
+                _respond(writer, 200, "OK", json.dumps({"current": cur, **_status(slot)}).encode(), "application/json")
+            elif u.path == "/_probe" and slot:
+                _respond(writer, 200, "OK", json.dumps(await probe(slot)).encode(), "application/json")
             elif u.path == "/_status":
                 _respond(writer, 200, "OK", json.dumps(_status(slot)).encode(), "application/json")
             else:
@@ -311,6 +375,8 @@ async def handle(reader, writer):
         POOL.last_rx[slot] = time.time()
         bucket = POOL.tunnels.setdefault(used, set())
         bucket.update((writer, uw))
+        mine = POOL.slot_tunnels.setdefault(slot, set())
+        mine.update((writer, uw))
         POOL.open[slot] = POOL.open.get(slot, 0) + 1
         try:
             await asyncio.gather(pipe(reader, uw), pipe(ur, writer, slot))
@@ -318,6 +384,8 @@ async def handle(reader, writer):
             POOL.open[slot] = max(0, POOL.open.get(slot, 1) - 1)
             bucket.discard(writer)
             bucket.discard(uw)
+            mine.discard(writer)
+            mine.discard(uw)
     except Exception as e:
         log.debug("client error: %s", e)
         try:

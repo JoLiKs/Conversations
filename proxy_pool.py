@@ -10,8 +10,8 @@ the proxy URL, and the rotator gives every slot its own upstream, so parallel
 interviews are spread over different free proxies.
 
 with_failover() runs one Cursor call on a free slot. On a region refusal, a
-proxy/network error, a failed run or a stalled tunnel (no data from the
-upstream for STALL_IDLE seconds) it tells the rotator to drop that upstream,
+proxy/network error, a failed run or a dead upstream (silent tunnel and
+failing fresh TLS probes through it) it tells the rotator to drop that upstream,
 restarts the slot's bridge and retries the same call through the next one,
 within a time budget. If every attempt fails it raises CursorUnavailable,
 which the app turns into the maintenance response.
@@ -32,8 +32,13 @@ ROTATOR_URL = os.environ.get("CPROXY_URL", "http://127.0.0.1:18080")
 ENABLED = os.environ.get("CPROXY_DISABLE", "") != "1"
 SLOTS = int(os.environ.get("CPROXY_SLOTS", "4"))
 MAX_ATTEMPTS = int(os.environ.get("CPROXY_ATTEMPTS", "4"))
-STALL_IDLE = float(os.environ.get("CPROXY_STALL_IDLE", "30"))       # no bytes from upstream
-ATTEMPT_TIMEOUT = float(os.environ.get("CPROXY_ATTEMPT_TIMEOUT", "100"))  # hard cap per attempt
+# Silence alone is normal (the model may think for a minute before the first
+# byte of a long JSON). After PROBE_AFTER seconds of silence the rotator probes
+# the slot's upstream with a fresh TLS handshake; two failed probes in a row
+# mean the upstream is dead and the call moves on.
+PROBE_AFTER = float(os.environ.get("CPROXY_PROBE_AFTER", "20"))
+PROBE_EVERY = float(os.environ.get("CPROXY_PROBE_EVERY", "10"))
+PROBE_FAILS = int(os.environ.get("CPROXY_PROBE_FAILS", "2"))
 DEADLINE = float(os.environ.get("CPROXY_DEADLINE", "165"))           # gunicorn --timeout is 180
 
 _EXEC = ThreadPoolExecutor(max_workers=SLOTS * 3, thread_name_prefix="cursor-call")
@@ -169,6 +174,14 @@ def _get(path: str, timeout: float = 3):
         return json.loads(r.read())
 
 
+def claim(slot: str) -> dict:
+    return _get("/_claim?slot=" + quote(slot))
+
+
+def probe(slot: str) -> dict:
+    return _get("/_probe?slot=" + quote(slot), timeout=15)
+
+
 def status(slot: str = "") -> dict:
     return _get("/_status" + ("?slot=" + quote(slot) if slot else ""))
 
@@ -214,12 +227,15 @@ def with_failover(fn, label: str):
             if remaining < 8:
                 break
             try:
-                used = status(slot).get("current") or ""
+                used = claim(slot).get("current") or ""
             except Exception:
                 used = ""
             t0 = time.monotonic()
             fut = _EXEC.submit(_run_in_slot, fn, slot)
             stalled = None
+            max_idle = 0.0
+            probe_fails = 0
+            last_probe = 0.0
             while True:
                 done, _ = wait([fut], timeout=2)
                 if done:
@@ -233,18 +249,34 @@ def with_failover(fn, label: str):
                         break
                     if attempt > 1:
                         log.warning("%s [%s] succeeded on attempt %d after %.1fs", label, slot, attempt, time.monotonic() - start)
+                    if max_idle >= 10:
+                        log.warning("%s [%s] done in %.1fs, longest upstream silence %.0fs", label, slot, time.monotonic() - t0, max_idle)
                     return result
                 elapsed = time.monotonic() - t0
-                if elapsed > min(ATTEMPT_TIMEOUT, remaining):
+                if elapsed > remaining:
                     stalled = f"no answer in {elapsed:.0f}s"
-                elif elapsed > STALL_IDLE:
+                else:
                     try:
-                        st = status(slot)
-                        idle = st.get("idle")
-                        if idle is not None and idle > STALL_IDLE:
-                            stalled = f"upstream silent for {idle:.0f}s"
+                        idle = status(slot).get("idle")
                     except Exception:
-                        pass
+                        idle = None
+                    if idle is not None:
+                        max_idle = max(max_idle, min(idle, elapsed))
+                        if idle < PROBE_AFTER:
+                            probe_fails = 0
+                        elif time.monotonic() - last_probe >= PROBE_EVERY:
+                            last_probe = time.monotonic()
+                            try:
+                                pr = probe(slot)
+                            except Exception as e:
+                                pr = {"ok": False, "error": str(e)}
+                            if pr.get("ok"):
+                                probe_fails = 0
+                            else:
+                                probe_fails += 1
+                                log.warning("%s [%s] probe failed after %.0fs silence: %s", label, slot, idle, pr.get("error"))
+                                if probe_fails >= PROBE_FAILS:
+                                    stalled = f"upstream silent for {idle:.0f}s and probes fail"
                 if stalled:
                     last = TimeoutError(f"{label}: {stalled}")
                     log.warning("%s [%s] attempt %d stalled (%s)", label, slot, attempt, stalled)

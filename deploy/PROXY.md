@@ -9,8 +9,13 @@ All Cursor SDK traffic therefore goes through free proxies outside that region:
   the next upstream at once.
 - `proxy_pool.py` – starts one SDK bridge per slot (4) with HTTPS_PROXY set only for
   the bridge, and wraps every Cursor call (`with_failover`): on a region refusal, a
-  network error, a failed run or an upstream silent for 30 s it drops that upstream,
+  network error, a failed run or a dead upstream it drops that upstream,
   restarts the slot's bridge and repeats the call (up to 4 attempts, 165 s total).
+  Silence alone does not count: after 20 s without data the rotator makes a fresh
+  TLS handshake to Cursor through that upstream (/_probe); two failed probes in a
+  row mean it is dead. Long answers (quiz JSON) may be silent for 30+ s.
+- Before each call the idle slot asks /_claim: if it shares an upstream with another
+  slot while a free live one exists, it moves (only its own idle tunnels are closed).
   If nothing works, the app shows the maintenance message.
 - `proxy_refresh.py` – `cproxy-refresh.timer`, every 4 minutes: re-checks the pool with
   the real key (TLS verification on, region accepted) and refills it from Tor circuits
