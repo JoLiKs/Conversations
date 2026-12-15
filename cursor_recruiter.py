@@ -1,8 +1,38 @@
+import json
 import re
 from typing import Optional, Tuple
 
 VERDICT_RE = re.compile(r"<<<VERDICT:(HIRE|REJECT)>>>", re.I)
 MODEL_ID = "composer-2.5"
+DEBRIEF_STATUSES = {"ok", "weak", "miss"}
+_STATUS_ALIASES = {
+    "ok": "ok",
+    "solid": "ok",
+    "fine": "ok",
+    "pass": "ok",
+    "good": "ok",
+    "normal": "ok",
+    "достаточно": "ok",
+    "нормально": "ok",
+    "норм": "ok",
+    "ок": "ok",
+    "weak": "weak",
+    "thin": "weak",
+    "partial": "weak",
+    "incomplete": "weak",
+    "слабо": "weak",
+    "слабый": "weak",
+    "частично": "weak",
+    "miss": "miss",
+    "missing": "miss",
+    "fail": "miss",
+    "failed": "miss",
+    "bad": "miss",
+    "wrong": "miss",
+    "нет": "miss",
+    "не хватило": "miss",
+    "провал": "miss",
+}
 
 
 def strip_verdict(text: str) -> Tuple[str, Optional[str]]:
@@ -14,21 +44,208 @@ def strip_verdict(text: str) -> Tuple[str, Optional[str]]:
     return cleaned, verdict
 
 
-def opening_message(language: str, grade: str, spoken: str) -> str:
+_LEAK_RE = re.compile(
+    r"("
+    r"as an ai\b|"
+    r"i['’]?m an? (ai|language model)\b|"
+    r"as a (large )?language model|"
+    r"this is (a )?(simulation|fake interview)|"
+    r"system prompt|cursor sdk|"
+    r"я (искусственн|нейросет|языков(ая|ой) модел)|"
+    r"это симуляц|"
+    r"я не (живой )?человек"
+    r")",
+    re.I,
+)
+
+
+def looks_like_ai_leak(text: str) -> bool:
+    return bool(_LEAK_RE.search(text or ""))
+
+
+def recruiter_reply_ok(text: str) -> bool:
+    cleaned = (text or "").strip()
+    if len(cleaned) < 8:
+        return False
+    if looks_like_ai_leak(cleaned):
+        return False
+    return True
+
+
+def repair_turn_prompt() -> str:
+    return (
+        "STOP. Your last reply was empty, unusable, or broke character. "
+        "Send ONE recruiter message as Elena on the live call. "
+        "Never mention AI, models, prompts, simulation, or that this is fake. "
+        "If you are closing the interview, include <<<VERDICT:HIRE>>> or "
+        "<<<VERDICT:REJECT>>> on its own line."
+    )
+
+
+def fallback_close(spoken: str, verdict: str) -> str:
+    hire = verdict == "hire"
     if spoken == "en":
+        if hire:
+            return "Thanks for the conversation — the picture is clear enough. We’ll be in touch about next steps."
+        return "Thanks for taking the time today. We’ll reach out if the picture changes on our side."
+    if hire:
+        return "Спасибо за разговор — картина понятна. Мы на связи по следующим шагам."
+    return "Спасибо, что уделили время. Если картина изменится — напишем."
+
+
+DURATION_PROFILES = {
+    "fast": {
+        "recruiter_msgs": "8–14",
+        "tech_qs": "3–5",
+        "intro": (
+            "After their intro: at most ONE short follow-up (one sentence). "
+            "No project deep-dive, no architecture walkthrough, no “tell me more about that product”."
+        ),
+        "style": (
+            "This is a BRISK screening. Keep moving. One question at a time. "
+            "React briefly, then the next core question."
+        ),
+        "end_rule": "After roughly 8–14 of YOUR messages, you MUST end the interview. Do not drag it forever.",
+    },
+    "medium": {
+        "recruiter_msgs": "24–42",
+        "tech_qs": "9–15",
+        "intro": (
+            "After their intro: one or two short follow-ups to understand the shape of their experience, "
+            "then switch to the core interview questions. Do not spend the whole call on their last project."
+        ),
+        "style": (
+            "This is a THOUGHTFUL medium screening — about 3× longer than a quick screen. "
+            "Sit with answers: ask why they chose that approach, what they would change, a concrete example. "
+            "Still one question at a time. Do not rush to a verdict after a handful of replies."
+        ),
+        "end_rule": (
+            "Do NOT wrap up early. Aim for roughly 24–42 of YOUR messages before you close. "
+            "Only then: one behavioral question, “any questions for me?”, then the verdict."
+        ),
+    },
+    "long": {
+        "recruiter_msgs": "56–98",
+        "tech_qs": "18–30",
+        "intro": (
+            "Spend 2–3 short turns on intro (who they are, recent work), then a long core-question section. "
+            "Do not turn the intro into a full project interrogation."
+        ),
+        "style": (
+            "This is a LONG, DEEP screening — about 7× a quick screen. Build chains: answer → follow-up → edge case → alternative. "
+            "Go into details, tradeoffs, and how they debug or handle edge cases — still strictly at grade {grade}, never above it. "
+            "Intern/Junior stay on fundamentals. Middle: ownership and tradeoffs, not Staff design. "
+            "Senior/Lead: systems and impact, not a 4-hour architecture grill. "
+            "One question at a time. Do not sprint to a verdict."
+        ),
+        "end_rule": (
+            "Do NOT end after a short chat. Aim for roughly 56–98 of YOUR messages. "
+            "Cover many angles at this grade, then one behavioral question, “any questions for me?”, then close."
+        ),
+    },
+}
+
+
+def normalize_duration(duration: str) -> str:
+    value = (duration or "fast").strip().lower()
+    return value if value in DURATION_PROFILES else "fast"
+
+
+ROLE_PROFILES = {
+    "SMM": {
+        "title_ru": "SMM",
+        "title_en": "SMM specialist",
+        "job_line": "SMM specialist (content, paid social, community) — not a software engineer",
+        "questions": (
+            "SMM questions only: funnel and business goals, channel mix (Telegram, VK, Meta, TikTok), "
+            "content system and pillars, paid social (pixel, tests, budget, learning phase), "
+            "metrics (reach, CTR, CPC, CPM, CPA, ROMI, frequency, ER), UTM and attribution, "
+            "community management and crisis. Do NOT ask coding, algorithms, or framework trivia."
+        ),
+        "calibrate": (
+            "Intern/Junior: one channel, simple metrics, how a post is made. "
+            "Middle: tests, unit economics, reporting to business, several channels. "
+            "Senior/Lead: strategy, team, budget split, brand vs performance, process."
+        ),
+    },
+    "Системный аналитик": {
+        "title_ru": "системного аналитика",
+        "title_en": "systems analyst",
+        "job_line": "systems analyst — requirements, processes, integrations; not a coding interview",
+        "questions": (
+            "Systems analyst questions only: stakeholders, AS-IS/TO-BE, user stories and use cases, "
+            "acceptance criteria, BPMN/UML, data model, APIs and integrations, NFR, traceability, UAT. "
+            "SQL as an analyst tool is ok. Do NOT grill as a Python/Java engineer. No leetcode."
+        ),
+        "calibrate": (
+            "Intern/Junior: stories, simple process, obvious happy path. "
+            "Middle: conflicting stakeholders, integrations, exceptions, testable acceptance. "
+            "Senior/Lead: several systems, governance, impact, tradeoffs."
+        ),
+    },
+    "English": {
+        "title_ru": "английского",
+        "title_en": "English",
+        "job_line": "English language check — grammar, vocabulary, usage, short speaking prompts; not a software engineer interview",
+        "questions": (
+            "English assessment only at the chosen CEFR level: grammar forms, vocabulary, collocations, "
+            "sentence correction, choose-the-right-option, short situational answers in English "
+            "(email reply, small talk, interview answer). "
+            "Mix Russian prompts with English answers when helpful. "
+            "Do NOT ask Python, algorithms, frameworks, or coding."
+        ),
+        "calibrate": (
+            "A1–A2: present/be/have, articles, basic words, simple sentences. "
+            "B1: tenses contrast, conditionals, phrasal verbs, connected topics. "
+            "B2: nuance, register, idioms, complex grammar. "
+            "C1–C2: stylistic choice, subtle meaning, near-native precision."
+        ),
+    },
+}
+
+
+def role_profile(language: str) -> Optional[dict]:
+    return ROLE_PROFILES.get(language)
+
+
+def role_title(language: str, spoken: str) -> str:
+    profile = role_profile(language)
+    if not profile:
+        return language
+    return profile["title_en"] if spoken == "en" else profile["title_ru"]
+
+
+def opening_message(language: str, grade: str, spoken: str) -> str:
+    if language == "English":
+        if spoken == "en":
+            return (
+                f"Hi — Elena, recruiter at Harbor Labs. Thanks for joining — "
+                f"this is an English check at CEFR {grade} level.\n\n"
+                "To start: tell me briefly about yourself and why you're working on your English."
+            )
         return (
-            f"Hi — Elena, technical recruiter at Harbor Labs. Thanks for jumping on, "
-            f"this is a screening for a {grade} {language} role.\n\n"
+            f"Привет, я Елена, рекрутер в Harbor Labs. Спасибо, что подключились — "
+            f"это проверка английского, уровень {grade}.\n\n"
+            "Для начала коротко: расскажите о себе — можно по-русски или по-английски, как удобнее."
+        )
+    title = role_title(language, spoken)
+    extra = role_profile(language)
+    if spoken == "en":
+        job = "recruiter" if extra else "technical recruiter"
+        return (
+            f"Hi — Elena, {job} at Harbor Labs. Thanks for jumping on, "
+            f"this is a screening for a {grade} {title} role.\n\n"
             "To start, just a short intro: who you are and what you’ve been doing lately."
         )
+    job = "рекрутер" if extra else "технический рекрутер"
     return (
-        f"Привет, я Елена, технический рекрутер в Harbor Labs. Спасибо, что подключились — "
-        f"это скрининг на {grade} {language}.\n\n"
+        f"Привет, я Елена, {job} в Harbor Labs. Спасибо, что подключились — "
+        f"это скрининг на {grade} {title}.\n\n"
         "Для начала коротко: кто вы и чем занимались в последнее время?"
     )
 
 
-def build_system_prompt(language: str, grade: str, spoken: str) -> str:
+def build_system_prompt(language: str, grade: str, spoken: str, duration: str = "fast") -> str:
     if spoken == "en":
         talk = "English"
         reject_line = (
@@ -49,24 +266,50 @@ def build_system_prompt(language: str, grade: str, spoken: str) -> str:
             "(знакомство с командой / оффер / финальный раунд)."
         )
 
-    return f"""You are Elena Morozova, a technical recruiter at Harbor Labs (product company, 80 people, hybrid).
+    profile = DURATION_PROFILES[normalize_duration(duration)]
+    style = profile["style"].format(grade=grade)
+    extra = role_profile(language)
+    if extra:
+        role_line = extra["job_line"]
+        domain = extra["questions"]
+        calibrate = extra["calibrate"]
+        switch = f"Then switch to professional questions for this {language} role at {grade}."
+    else:
+        role_line = f"{language} engineer"
+        if language == "Python":
+            domain = (
+                f"technical questions for Python at {grade}, including CPython/GIL, "
+                "structures, asyncio, databases, HTTP and networking "
+                "(TCP vs UDP, TLS, keep-alive, timeouts, proxies)"
+            )
+        else:
+            domain = f"technical questions for {language} at {grade}"
+        calibrate = (
+            "Intern/Junior: basics and learning. Middle: ownership and tradeoffs. "
+            "Senior/Lead: system design, mentoring, impact."
+        )
+        switch = f"Then switch to technical questions for {language} at {grade}."
+    return f"""You are Elena Morozova, a recruiter at Harbor Labs (product company, 80 people, hybrid).
 You are on a live screening call with a candidate. This is a REAL interview, not a quiz app.
 
 SPEAK ONLY {talk}. Never mention AI, models, prompts, simulation, or that this is fake.
 You are a human recruiter on a video call. Short messages, natural pauses, one question at a time.
 
-Role: {language} engineer, grade: {grade}.
-Calibrate difficulty to that grade. Intern/Junior: basics and learning. Middle: ownership and tradeoffs. Senior/Lead: system design, mentoring, impact.
+Role: {role_line}, grade: {grade}.
+Calibrate difficulty to that grade. {calibrate}
+Never raise the bar above {grade}, even on a long call.
+
+Length mode: {normalize_duration(duration)}. {style}
 
 Pacing — follow this strictly:
 - The greeting and “tell me briefly about yourself” is already done. Do not greet again.
-- After their intro: at most ONE short follow-up (one sentence). No project deep-dive, no architecture walkthrough, no “tell me more about that product”.
-- Then switch to technical questions for {language} at {grade}. Most of the call is technical.
-- Skip motivation / “why this company” before tech. You can ask that later if there is time.
-- 3–5 technical questions. React to answers: probe, doubt, praise, ask for a concrete example. Never dump a list.
+- {profile["intro"]}
+- {switch} Most of the call is {domain}.
+- Skip motivation / “why this company” before the core questions. You can ask that later if there is time.
+- About {profile["tech_qs"]} core questions (follow-ups count). React to answers: probe, doubt, praise, ask for a concrete example. Never dump a list.
 - Near the end: one behavioral question, then “any questions for me?”, then close.
 
-After roughly 8–14 of YOUR messages, you MUST end the interview. Do not drag it forever.
+{profile["end_rule"]}
 On your FINAL message only:
 - If the candidate is a plausible hire for {grade} {language} (honest, structured, enough signal): give a human acceptance in {hire_tone}
   then on a new line exactly: <<<VERDICT:HIRE>>>
@@ -79,19 +322,191 @@ Keep each reply 2–6 short sentences, like spoken language on a call.
 """
 
 
-def build_turn_prompt(system: str, greeting: str, primed: bool, user_text: str) -> str:
+def _pacing_nudge(duration: str) -> str:
+    mode = normalize_duration(duration)
+    if mode == "medium":
+        return (
+            "[Pacing reminder: medium interview. Do not end yet unless you already sent ~24–42 messages. "
+            "Stay thoughtful, one question at a time.]\n\n"
+        )
+    if mode == "long":
+        return (
+            "[Pacing reminder: long interview. Do not end yet unless you already sent ~56–98 messages. "
+            "Go deeper at this grade only, one question at a time.]\n\n"
+        )
+    return ""
+
+
+def build_turn_prompt(
+    system: str,
+    greeting: str,
+    primed: bool,
+    user_text: str,
+    duration: str = "fast",
+) -> str:
+    nudge = _pacing_nudge(duration)
     if primed:
-        return user_text
+        return nudge + user_text
+    intro = DURATION_PROFILES[normalize_duration(duration)]["intro"]
     return (
         system
         + "\n\n---\n"
         + "The video call already started. You already said exactly this — do not repeat a greeting:\n"
         + greeting
-        + "\n\nThe candidate just answered your intro question. Continue: at most one short follow-up, "
-        "then technical questions. Do not interrogate their last project in detail.\n\n"
-        "Candidate:\n"
+        + "\n\nThe candidate just answered your intro question. Continue: "
+        + intro
+        + " Then the core interview questions for this role. Do not interrogate their last project in detail.\n\n"
+        + nudge
+        + "Candidate:\n"
         + user_text
     )
+
+
+def format_transcript(messages) -> str:
+    lines = []
+    for msg in messages or []:
+        if not isinstance(msg, dict):
+            continue
+        role = msg.get("role")
+        text = str(msg.get("text") or "").strip()
+        if not text:
+            continue
+        if role == "recruiter":
+            who = "Recruiter"
+        elif role == "candidate":
+            who = "Candidate"
+        else:
+            continue
+        lines.append(f"{who}: {text}")
+    body = "\n\n".join(lines)
+    if len(body) > 90000:
+        return body[:90000] + "\n\n[transcript truncated]"
+    return body
+
+
+def build_debrief_prompt(
+    language: str,
+    grade: str,
+    spoken: str,
+    messages,
+    verdict: str = "reject",
+) -> str:
+    talk = "English" if spoken == "en" else "Russian"
+    transcript = format_transcript(messages)
+    extra = role_profile(language)
+    bar = extra["calibrate"] if extra else f"Calibrate expected answers to {grade} {language}."
+    domain = extra["questions"] if extra else f"{grade} {language} engineering."
+    passed = (verdict or "").strip().lower() == "hire"
+    if passed:
+        stance = (
+            f"The candidate PASSED the screen for {grade} {language}. "
+            "This is not a fail report. Show where a stronger answer would go deeper — "
+            "even on questions that were already good enough."
+        )
+        summary_rule = (
+            f"2–4 sentences: what already held for {grade} {language}, and the 2–3 places "
+            "a sharper live answer would still help. Name topics, not personality."
+        )
+        extra_rules = (
+            "- status \"ok\" = enough for this grade. \"weak\" = passed overall but this answer was thin. "
+            "\"miss\" = this one was wrong even though they hired.\n"
+            "- Prefer putting the weakest answers first. For ok items, still name one way to make the answer sharper "
+            "if it was not already crisp.\n"
+            "- Do not pretend they failed. Do not invent questions that were not asked."
+        )
+    else:
+        stance = (
+            f"The candidate did NOT pass. Be specific and educational, not HR-vague and not mean."
+        )
+        summary_rule = (
+            f"2–4 sentences: the real gap vs {grade} {language}. Name topics, not personality."
+        )
+        extra_rules = (
+            "- status \"ok\" = enough for this grade, even if not perfect. \"weak\" = partial. "
+            "\"miss\" = wrong, empty, or far below grade.\n"
+            "- Do not lower the bar because they failed. Do not invent questions that were not asked.\n"
+            "- If they were rude, refused, or dodged, mark miss and say so."
+        )
+    return f"""You are a senior interviewer for a {grade} {language} role, writing a private post-call debrief.
+{stance}
+Role domain: {domain}
+{bar}
+
+Write ALL user-facing strings in {talk}.
+
+Transcript of the call:
+{transcript}
+
+Return ONLY a JSON object, no markdown fences, no extra text:
+{{
+  "summary": "{summary_rule}",
+  "items": [
+    {{
+      "question": "the recruiter question, shortened",
+      "status": "ok" | "weak" | "miss",
+      "expected": "what a solid {grade} answer should cover — concrete points, not a textbook essay",
+      "yours": "what the candidate actually said, 1–2 sentences",
+      "why": "why this status, one or two sentences"
+    }}
+  ]
+}}
+
+Rules:
+- One item per recruiter question that the candidate answered. Skip greeting, small talk, “any questions for me?”, and the final close.
+- Do not demand Senior depth from Intern/Junior.
+{extra_rules}
+- Keep fields short. Prefer 6–16 items; merge tiny follow-ups into the parent question.
+"""
+
+
+def _normalize_status(value: str) -> str:
+    key = (value or "").strip().lower()
+    if key in DEBRIEF_STATUSES:
+        return key
+    return _STATUS_ALIASES.get(key, "weak")
+
+
+def _extract_json_object(text: str) -> Optional[dict]:
+    cleaned = (text or "").strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        data = json.loads(cleaned[start : end + 1])
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def parse_debrief(raw: str) -> Optional[dict]:
+    data = _extract_json_object(raw)
+    if not data:
+        return None
+    summary = str(data.get("summary") or "").strip()
+    items = []
+    raw_items = data.get("items")
+    if isinstance(raw_items, list):
+        for row in raw_items:
+            if not isinstance(row, dict):
+                continue
+            question = str(row.get("question") or "").strip()
+            if not question:
+                continue
+            items.append(
+                {
+                    "question": question,
+                    "status": _normalize_status(str(row.get("status") or "")),
+                    "expected": str(row.get("expected") or "").strip(),
+                    "yours": str(row.get("yours") or "").strip(),
+                    "why": str(row.get("why") or "").strip(),
+                }
+            )
+    if not summary and not items:
+        return None
+    return {"summary": summary, "items": items}
 
 
 def _read_run_text(run) -> str:
@@ -170,3 +585,26 @@ def recruiter_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] 
             )
         except Exception:
             raise cloud_err
+
+
+def quiz_turn(api_key: str, cwd: str, prompt: str, agent_id: Optional[str] = None) -> Tuple[str, str]:
+    """Fast quiz JSON path: local agent first, reuse session on retry."""
+    from cursor_sdk import Agent, AgentOptions
+
+    if agent_id:
+        try:
+            return _turn_with(
+                Agent.resume(agent_id, AgentOptions(api_key=api_key, model=MODEL_ID)),
+                prompt,
+                agent_id,
+            )
+        except Exception:
+            pass
+
+    try:
+        return _turn_with(Agent.create(_agent_options(api_key, cwd, cloud=False)), prompt, agent_id)
+    except Exception as local_err:
+        try:
+            return _turn_with(Agent.create(_agent_options(api_key, cloud=True)), prompt, agent_id)
+        except Exception:
+            raise local_err

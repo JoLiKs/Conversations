@@ -1,0 +1,278 @@
+body.is-sheet {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.top {
+    justify-content: space-between;
+}
+
+.top-nav {
+    display: flex;
+    gap: 1.1rem;
+    align-items: center;
+}
+
+.top-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.88rem;
+}
+
+.top-nav a.is-on,
+.top-nav a:hover {
+    color: var(--ink);
+}
+
+.sheet {
+    position: relative;
+    z-index: 1;
+    width: min(820px, 100%);
+    margin: 0 auto;
+    padding: 0.5rem 1.25rem 5rem;
+}
+
+.sheet-hero h1 {
+    font-family: Fraunces, Georgia, serif;
+    font-weight: 650;
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+    margin: 0 0 1rem;
+}
+
+.sheet-hero .lede {
+    margin: 0 0 1.5rem;
+}
+
+.sheet-search {
+    display: block;
+    margin-bottom: 0.7rem;
+}
+
+.sheet-search .label {
+    margin-bottom: 0.4rem;
+}
+
+.sheet-search input {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 16px;
+    padding: 0.85rem 1rem;
+    font: inherit;
+    outline: none;
+}
+
+.sheet-search input:focus {
+    border-color: rgba(231, 255, 106, 0.45);
+}
+
+.sheet-hint {
+    min-height: 1.3em;
+    margin: 0 0 1.4rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.sheet-toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0 0 2.2rem;
+}
+
+.sheet-toc .chip {
+    text-decoration: none;
+}
+
+.sheet-group {
+    margin-bottom: 2rem;
+}
+
+.sheet-group-title {
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+}
+
+.block {
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--panel);
+    margin-bottom: 0.65rem;
+    overflow: hidden;
+    backdrop-filter: blur(16px);
+}
+
+.block.is-on {
+    border-color: rgba(231, 255, 106, 0.28);
+}
+
+.block.is-hidden {
+    display: none;
+}
+
+.block-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.1rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.block-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.block-title {
+    font-weight: 600;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+}
+
+.block-blurb {
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.4;
+}
+
+.block-chevron {
+    flex-shrink: 0;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    position: relative;
+}
+
+.block-chevron::before,
+.block-chevron::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: var(--accent);
+    transform: translate(-50%, -50%);
+}
+
+.block-chevron::before {
+    width: 0.7rem;
+    height: 1.5px;
+}
+
+.block-chevron::after {
+    width: 1.5px;
+    height: 0.7rem;
+}
+
+.block.is-on .block-chevron::after {
+    display: none;
+}
+
+.block-panel[hidden] {
+    display: none !important;
+}
+
+.block-inner {
+    padding: 0 1.15rem 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    line-height: 1.65;
+}
+
+.block-inner h3 {
+    margin: 1.15rem 0 0.45rem;
+    color: var(--ink);
+    font-size: 0.92rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.block-inner p,
+.block-inner ul {
+    margin: 0.55rem 0;
+}
+
+.block-inner ul {
+    padding-left: 1.1rem;
+}
+
+.block-inner li {
+    margin: 0.35rem 0;
+}
+
+.block-inner li::marker {
+    color: var(--accent);
+}
+
+.block-note {
+    border-left: 2px solid var(--accent);
+    padding: 0.15rem 0 0.15rem 0.85rem;
+    color: var(--ink);
+}
+
+.block-inner pre {
+    margin: 0.75rem 0;
+    padding: 0.9rem 1rem;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+}
+
+.block-inner code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--ink);
+}
+
+.block-table-wrap {
+    overflow-x: auto;
+    margin: 0.75rem 0;
+}
+
+.block-inner table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+
+.block-inner th,
+.block-inner td {
+    border-bottom: 1px solid var(--line);
+    padding: 0.45rem 0.55rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.block-inner th {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+    .sheet-hero h1 { font-size: 2.2rem; }
+    .block-head { padding: 0.9rem; }
+}

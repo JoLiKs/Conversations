@@ -19,6 +19,8 @@
     const keyStatus = document.getElementById("admin-status");
     const keyInput = document.getElementById("api-key");
     const keyBtn = document.getElementById("btn-save-key");
+    const sheetBox = document.getElementById("show-sheet");
+    const sheetStatus = document.getElementById("sheet-status");
 
     let tab = "live";
     let selectedSid = null;
@@ -39,6 +41,23 @@
         return days + (days === 1 ? " день назад" : " дн. назад");
     }
 
+    const DURATION_LABEL = {
+        fast: "быстрый",
+        medium: "средний",
+        long: "долгий",
+    };
+
+    function durationLabel(row) {
+        const key = row && row.duration;
+        return DURATION_LABEL[key] || "";
+    }
+
+    function formatTrack(row) {
+        return [row.language || "—", row.grade || "—", durationLabel(row)]
+            .filter(Boolean)
+            .join(" · ");
+    }
+
     function statusLabel(row) {
         if (row.live && row.status === "thinking") return "Думает";
         if (row.live && row.client_stage === "end") return "Экран решения";
@@ -54,6 +73,7 @@
             row.language,
             row.grade,
             row.spoken,
+            row.duration,
             row.verdict,
             row.preview,
             row.ip,
@@ -116,7 +136,7 @@
                 const liveDot = row.live ? '<span class="dot"></span>' : "";
                 return (
                     '<button type="button" class="session-item' + on + '" data-sid="' + row.sid + '">' +
-                    "<strong>" + liveDot + (row.language || "—") + " · " + (row.grade || "—") +
+                    "<strong>" + liveDot + formatTrack(row) +
                     (row.banned ? " · бан" : "") + "</strong>" +
                     "<span>" + statusLabel(row) + " · " + (row.message_count || 0) + " сообщ. · " +
                     relTime(row.updated_at || row.last_seen) + "</span>" +
@@ -132,7 +152,7 @@
             viewerThread.scrollHeight - viewerThread.scrollTop - viewerThread.clientHeight < 80;
         viewerEmpty.hidden = true;
         viewer.hidden = false;
-        viewerTitle.textContent = (session.language || "—") + " · " + (session.grade || "—");
+        viewerTitle.textContent = formatTrack(session);
         viewerLive.textContent = session.live ? "В эфире" : "Запись";
         viewerStatus.textContent = statusLabel(session);
         viewerSub.textContent = [
@@ -291,6 +311,26 @@
             keyStatus.textContent = String(err.message || err);
         }
     });
+
+    if (sheetBox) {
+        sheetBox.addEventListener("change", async () => {
+            if (sheetStatus) sheetStatus.textContent = "Сохраняем…";
+            try {
+                const data = await api("/key", {
+                    method: "POST",
+                    body: JSON.stringify({ show_sheet: sheetBox.checked }),
+                });
+                if (sheetStatus) {
+                    sheetStatus.textContent = data.show_sheet
+                        ? "Шпаргалка снова на сайте."
+                        : "Шпаргалка скрыта.";
+                }
+            } catch (err) {
+                sheetBox.checked = !sheetBox.checked;
+                if (sheetStatus) sheetStatus.textContent = String(err.message || err);
+            }
+        });
+    }
 
     async function tick() {
         try {

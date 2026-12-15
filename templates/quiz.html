@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тесты — Middle Python</title>
+    <meta name="description" content="Тест по Middle Python: GIL, структуры, asyncio, индексы, ACID и изоляция. Вопрос, варианты, сразу разбор. Можно сгенерировать новый набор.">
+    <link rel="canonical" href="{{ canonical }}">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="Тесты — Middle Python">
+    <meta property="og:description" content="Проверка тем собеса Middle Python в формате теста: варианты ответа и короткий разбор.">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:site_name" content="Conversation">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=11">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/quiz.css') }}?v=5">
+</head>
+<body class="is-quiz">
+    <div class="noise" aria-hidden="true"></div>
+    <div class="orb orb-a" aria-hidden="true"></div>
+    <div class="orb orb-b" aria-hidden="true"></div>
+
+    <header class="top">
+        <a class="brand" href="{{ url_for('conv.index') }}">
+            <span class="brand-mark">◎</span>
+            Conversation
+        </a>
+        <nav class="top-nav">
+            <a href="{{ url_for('conv.index') }}">Собес</a>
+            {% if show_sheet %}<a href="{{ url_for('sheet_page') }}">Шпаргалка</a>{% endif %}
+            <a class="is-on" href="{{ url_for('quiz_page') }}">Тесты</a>
+        </nav>
+    </header>
+
+    <div class="quiz-shell">
+        <aside class="quiz-rail" aria-label="Наборы тестов">
+            <p class="quiz-rail-label">Наборы</p>
+            <div class="quiz-tabs" id="quiz-tabs"></div>
+            <form class="quiz-create" id="quiz-create">
+                <div class="field">
+                    <span class="label">Тема</span>
+                    <div class="chips quiz-chips" id="quiz-subject-chips">
+                        <button type="button" class="chip is-on" data-subject="python">Python</button>
+                        <button type="button" class="chip" data-subject="english">English</button>
+                    </div>
+                </div>
+                <div class="field" id="quiz-level-field" hidden>
+                    <span class="label">Уровень</span>
+                    <div class="chips quiz-chips" id="quiz-level-chips">
+                        <button type="button" class="chip" data-level="A1">A1</button>
+                        <button type="button" class="chip" data-level="A2">A2</button>
+                        <button type="button" class="chip is-on" data-level="B1">B1</button>
+                        <button type="button" class="chip" data-level="B2">B2</button>
+                        <button type="button" class="chip" data-level="C1">C1</button>
+                        <button type="button" class="chip" data-level="C2">C2</button>
+                    </div>
+                </div>
+                <label class="label" for="quiz-count">Вопросов</label>
+                <input id="quiz-count" type="number" min="5" max="25" value="10" {% if not has_key %}disabled{% endif %}>
+                <button type="submit" id="btn-create" class="cta" {% if not has_key %}disabled{% endif %}>Создать новый тест</button>
+                <p class="quiz-create-err" id="quiz-create-err" hidden></p>
+            </form>
+        </aside>
+
+        <div class="quiz-main">
+            <main id="stage-start" class="setup">
+                <div class="setup-inner">
+                    <p class="eyebrow">Harbor Labs · тест</p>
+                    <h1 id="start-title">Middle Python,<br>в формате теста.</h1>
+                    <p class="lede">{% if show_sheet %}Те же темы, что на собесе и в шпаргалке: вопрос, четыре варианта, сразу видно где промах. Новый набор собирает ИИ — без вопросов, которые уже были.{% else %}Те же темы, что на собесе: вопрос, четыре варианта, сразу видно где промах. Новый набор собирает ИИ — без вопросов, которые уже были.{% endif %}</p>
+                    <ul class="setup-points">
+                        <li id="start-count">{{ question_count }} вопроса</li>
+                        <li>Варианты ответа</li>
+                        <li>Разбор сразу</li>
+                    </ul>
+                    <section class="panel">
+                        <button type="button" id="btn-start" class="cta">Начать тест</button>
+                    </section>
+                </div>
+            </main>
+
+            <section id="stage-play" class="setup" hidden>
+                <div class="setup-inner quiz-play">
+                    <p class="quiz-progress" id="quiz-progress"></p>
+                    <section class="panel">
+                        <p class="quiz-topic" id="quiz-topic"></p>
+                        <h2 class="quiz-q" id="quiz-q"></h2>
+                        <pre class="quiz-code" id="quiz-code" hidden></pre>
+                        <div class="quiz-opts" id="quiz-opts"></div>
+                        <p class="quiz-why" id="quiz-why" hidden></p>
+                        <div class="quiz-explain" id="quiz-explain" hidden>
+                            <div class="quiz-explain-actions">
+                                <button type="button" id="btn-explain-more" class="cta ghost">Подробнее</button>
+                                <button type="button" id="btn-explain-alt" class="cta ghost" hidden>Объяснить иначе</button>
+                            </div>
+                            <p class="quiz-explain-detail" id="quiz-explain-detail" hidden></p>
+                        </div>
+                        <button type="button" id="btn-next" class="cta" hidden>Дальше</button>
+                    </section>
+                </div>
+            </section>
+
+            <section id="stage-end" class="end" hidden>
+                <div class="end-card" id="end-card">
+                    <p class="eyebrow" id="end-kicker"></p>
+                    <h2 id="end-title"></h2>
+                    <p id="end-body"></p>
+                    <p class="quiz-score" id="end-score"></p>
+                    <button type="button" id="btn-debrief" class="cta" hidden>Где не так</button>
+                    <div id="miss-list" class="quiz-miss" hidden></div>
+                    <button type="button" id="btn-again" class="cta">Ещё раз</button>
+                    {% if show_sheet %}
+                    <a class="cta ghost quiz-sheet" href="{{ url_for('sheet_page') }}">Открыть шпаргалку</a>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script id="quiz-data" type="application/json">{{ questions | tojson }}</script>
+    <script src="{{ url_for('conv.static', filename='js/quiz.js') }}?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sheet — сводка тем на собес</title>
+    <meta name="description" content="Сводка тем на собес: Middle Python, SMM и системный аналитик. Блоки раскрываются по нажатию.">
+    <link rel="canonical" href="{{ canonical }}">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="Sheet — сводка тем на собес">
+    <meta property="og:description" content="Подробный разбор тем собеса: Python, SMM, системный аналитик. Раскрываемые блоки.">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:site_name" content="Conversation">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/sheet.css') }}?v=3">
+</head>
+<body class="is-sheet">
+    <div class="noise" aria-hidden="true"></div>
+    <div class="orb orb-a" aria-hidden="true"></div>
+    <div class="orb orb-b" aria-hidden="true"></div>
+
+    <header class="top">
+        <a class="brand" href="{{ url_for('conv.index') }}">
+            <span class="brand-mark">◎</span>
+            Conversation
+        </a>
+        <nav class="top-nav">
+            <a href="{{ url_for('conv.index') }}">Собес</a>
+            {% if show_sheet %}<a class="is-on" href="{{ url_for('sheet_page') }}">Шпаргалка</a>{% endif %}
+            <a href="{{ url_for('quiz_page') }}">Тесты</a>
+        </nav>
+    </header>
+
+    <main class="sheet">
+        <div class="sheet-hero">
+            <p class="eyebrow">Harbor Labs · шпаргалки</p>
+            <h1>Сводка тем<br>на собес.</h1>
+            <p class="lede">Не чеклист из названий, а разбор: что ждут, где ловят, как отвечать. Нажмите блок — откроется тема. {{ topic_count }} тем · Python (включая сеть), SMM, системный аналитик.</p>
+            <label class="sheet-search">
+                <span class="label">Поиск</span>
+                <input id="sheet-q" type="search" placeholder="GIL, SMM, BPMN, ACID, стейкхолдер…" autocomplete="off">
+            </label>
+            <p class="sheet-hint" id="sheet-hint"></p>
+        </div>
+
+        <nav class="sheet-toc" aria-label="Разделы">
+            {% for group in groups %}
+            <a class="chip" href="#g-{{ group.id }}">{{ group.title }}</a>
+            {% endfor %}
+        </nav>
+
+        {% for group in groups %}
+        <section class="sheet-group" id="g-{{ group.id }}">
+            <h2 class="sheet-group-title">{{ group.title }}</h2>
+            {% for topic in group.topics %}
+            <article class="block" id="{{ topic.id }}" data-search="{{ topic.search | e }}">
+                <button type="button" class="block-head" aria-expanded="false" aria-controls="panel-{{ topic.id }}">
+                    <span class="block-copy">
+                        <span class="block-title">{{ topic.title }}</span>
+                        <span class="block-blurb">{{ topic.blurb }}</span>
+                    </span>
+                    <span class="block-chevron" aria-hidden="true"></span>
+                </button>
+                <div class="block-panel" id="panel-{{ topic.id }}" hidden>
+                    <div class="block-inner">
+                        {% for b in topic.blocks %}
+                            {% if b.type == "h" %}
+                            <h3>{{ b.text }}</h3>
+                            {% elif b.type == "p" %}
+                            <p>{{ b.text }}</p>
+                            {% elif b.type == "note" %}
+                            <p class="block-note">{{ b.text }}</p>
+                            {% elif b.type == "ul" %}
+                            <ul>
+                                {% for item in b.points %}
+                                <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                            {% elif b.type == "code" %}
+                            <pre><code>{{ b.src }}</code></pre>
+                            {% elif b.type == "table" %}
+                            <div class="block-table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            {% for col in b.headers %}
+                                            <th>{{ col }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for row in b.rows %}
+                                        <tr>
+                                            {% for col in row %}
+                                            <td>{{ col }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+        {% endfor %}
+    </main>
+
+    <script src="{{ url_for('conv.static', filename='js/sheet.js') }}?v=2"></script>
+</body>
+</html>

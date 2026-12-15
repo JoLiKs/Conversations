@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import secrets
 import threading
@@ -26,13 +27,35 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from cursor_recruiter import (
+    build_debrief_prompt,
     build_system_prompt,
     build_turn_prompt,
+    fallback_close,
+    normalize_duration,
     opening_message,
+    parse_debrief,
     prime_agent,
+    quiz_turn,
+    recruiter_reply_ok,
     recruiter_turn,
+    repair_turn_prompt,
     strip_verdict,
 )
+from quiz_content import ENGLISH_LEVELS
+from quiz_content import QUESTIONS as QUIZ_QUESTIONS
+from quiz_content import bank_question_texts as quiz_bank_texts
+from quiz_content import build_quiz_explain_prompt
+from quiz_content import build_quiz_prompt
+from quiz_content import build_quiz_verdict_prompt
+from quiz_content import normalize_english_level
+from quiz_content import normalize_quiz_count
+from quiz_content import normalize_quiz_subject
+from quiz_content import parse_quiz
+from quiz_content import parse_quiz_explain
+from quiz_content import parse_quiz_verdict
+from quiz_content import question_count as quiz_question_count
+from sheet_content import GROUPS as SHEET_GROUPS
+from sheet_content import topic_count as sheet_topic_count
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -43,12 +66,15 @@ WORKSPACES_DIR = os.path.join(DATA_DIR, "workspaces")
 
 PUBLIC_ORIGIN = "https://ralovich.com"
 PUBLIC_URL = PUBLIC_ORIGIN + "/conversation/"
+SHEET_URL = PUBLIC_ORIGIN + "/sheet"
+QUIZ_URL = PUBLIC_ORIGIN + "/quiz"
 
 ADMIN_PASSWORD = os.environ.get("CONVERSATION_ADMIN_PASSWORD", "56317").strip()
 ADMIN_FAIL_LIMIT = 3
 ADMIN_LOCK_SECONDS = 24 * 3600
 ADMIN_LOCK_COOKIE = "conversation_admin_lock"
 LIVE_SECONDS = 20
+log = logging.getLogger("conversation")
 
 LANGUAGES = [
     "Python",
@@ -62,6 +88,9 @@ LANGUAGES = [
     "Rust",
     "C++",
     "SQL",
+    "SMM",
+    "Системный аналитик",
+    "English",
 ]
 GRADES = ["Intern", "Junior", "Middle", "Senior", "Lead"]
 
@@ -81,19 +110,28 @@ def _ensure_data_dir() -> None:
     os.makedirs(WORKSPACES_DIR, exist_ok=True)
 
 
+def _normalize_settings(data: dict) -> dict:
+    key = str(data.get("cursor_api_key") or "")
+    show = data.get("show_sheet")
+    return {
+        "cursor_api_key": key,
+        "show_sheet": bool(show) if show is not None else False,
+    }
+
+
 def load_settings() -> dict:
     _ensure_data_dir()
     with _settings_lock:
         if not os.path.isfile(SETTINGS_PATH):
-            return {"cursor_api_key": ""}
+            return _normalize_settings({})
         try:
             with open(SETTINGS_PATH, encoding="utf-8") as fh:
                 data = json.load(fh)
             if not isinstance(data, dict):
-                return {"cursor_api_key": ""}
-            return data
+                return _normalize_settings({})
+            return _normalize_settings(data)
         except (OSError, json.JSONDecodeError):
-            return {"cursor_api_key": ""}
+            return _normalize_settings({})
 
 
 def save_settings(data: dict) -> None:
@@ -103,6 +141,10 @@ def save_settings(data: dict) -> None:
         json.dump(data, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
     os.replace(tmp, SETTINGS_PATH)
+
+
+def sheet_visible() -> bool:
+    return bool(load_settings().get("show_sheet"))
 
 
 def get_api_key() -> str:
@@ -184,10 +226,15 @@ def mutate_interview(sid: str, mutator) -> Optional[dict]:
 
 
 def current_interview() -> Optional[dict]:
-    sid = session.get("interview_sid")
-    if not sid:
-        return None
-    return load_interview(str(sid))
+    data = request.get_json(silent=True) or {}
+    for candidate in (data.get("sid"), session.get("interview_sid")):
+        sid = str(candidate or "")
+        if not valid_sid(sid):
+            continue
+        state = load_interview(sid)
+        if state:
+            return state
+    return None
 
 
 def _file_mtime(sid: str) -> float:
@@ -250,6 +297,7 @@ def interview_summary(state: dict, now: Optional[float] = None) -> dict:
         "ip": state.get("ip") or "",
         "banned": is_user_banned(state.get("ip") or ""),
         "client_stage": state.get("client_stage") or "",
+        "duration": state.get("duration") or "fast",
     }
 
 
@@ -587,10 +635,13 @@ def _seo_headers(resp):
 
 
 def robots_body() -> str:
+    sheet_line = "Allow: /sheet\n" if sheet_visible() else "Disallow: /sheet\n"
     return (
         "User-agent: *\n"
         "Allow: /conversation/\n"
         "Allow: /conversation/static/\n"
+        + sheet_line
+        + "Allow: /quiz\n"
         "Disallow: /conversation/admin\n"
         "Disallow: /conversation/api\n"
         f"Sitemap: {PUBLIC_ORIGIN}/sitemap.xml\n"
@@ -598,6 +649,15 @@ def robots_body() -> str:
 
 
 def sitemap_body() -> str:
+    sheet_xml = ""
+    if sheet_visible():
+        sheet_xml = (
+            "  <url>\n"
+            f"    <loc>{SHEET_URL}</loc>\n"
+            "    <changefreq>weekly</changefreq>\n"
+            "    <priority>0.8</priority>\n"
+            "  </url>\n"
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -605,6 +665,12 @@ def sitemap_body() -> str:
         f"    <loc>{PUBLIC_URL}</loc>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>1.0</priority>\n"
+        "  </url>\n"
+        + sheet_xml
+        + "  <url>\n"
+        f"    <loc>{QUIZ_URL}</loc>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.7</priority>\n"
         "  </url>\n"
         "</urlset>\n"
     )
@@ -616,10 +682,55 @@ def index():
         "index.html",
         languages=LANGUAGES,
         grades=GRADES,
+        english_levels=ENGLISH_LEVELS,
         has_key=bool(get_api_key()),
         banned=is_user_banned(client_ip()),
         canonical=PUBLIC_URL,
+        show_sheet=sheet_visible(),
     )
+
+
+def render_sheet():
+    if not sheet_visible():
+        abort(404)
+    return render_template(
+        "sheet.html",
+        groups=SHEET_GROUPS,
+        topic_count=sheet_topic_count(),
+        canonical=SHEET_URL,
+        show_sheet=True,
+    )
+
+
+def _write_quiz_raw(raw: str) -> None:
+    _ensure_data_dir()
+    path = os.path.join(DATA_DIR, "quiz_last_raw.txt")
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(raw or "")
+    except OSError:
+        pass
+
+
+def render_quiz():
+    return render_template(
+        "quiz.html",
+        questions=QUIZ_QUESTIONS,
+        question_count=quiz_question_count(),
+        canonical=QUIZ_URL,
+        has_key=bool(get_api_key()),
+        show_sheet=sheet_visible(),
+    )
+
+
+@bp.route("/sheet")
+def sheet():
+    return render_sheet()
+
+
+@bp.route("/quiz")
+def quiz():
+    return render_quiz()
 
 
 @bp.route("/robots.txt")
@@ -684,7 +795,12 @@ def admin_dashboard():
     masked = ""
     if key:
         masked = key[:6] + "…" + key[-4:] if len(key) > 12 else "••••"
-    return render_template("admin_dashboard.html", key_masked=masked, has_key=bool(key))
+    return render_template(
+        "admin_dashboard.html",
+        key_masked=masked,
+        has_key=bool(key),
+        show_sheet=sheet_visible(),
+    )
 
 
 @bp.route("/admin/api/key", methods=["POST"])
@@ -693,11 +809,14 @@ def admin_api_key():
     if err:
         return err
     data = request.get_json(silent=True) or {}
-    key = (data.get("cursor_api_key") or "").strip()
     settings = load_settings()
-    settings["cursor_api_key"] = key
+    if "cursor_api_key" in data:
+        settings["cursor_api_key"] = (data.get("cursor_api_key") or "").strip()
+    if "show_sheet" in data:
+        settings["show_sheet"] = bool(data.get("show_sheet"))
     save_settings(settings)
-    return jsonify({"ok": True, "has_key": bool(key)})
+    key = (settings.get("cursor_api_key") or "").strip()
+    return jsonify({"ok": True, "has_key": bool(key), "show_sheet": bool(settings.get("show_sheet"))})
 
 
 @bp.route("/admin/api/sessions")
@@ -775,8 +894,13 @@ def api_start():
     spoken = (data.get("spoken") or "ru").strip().lower()
     if spoken not in ("ru", "en"):
         spoken = "ru"
-    if language not in LANGUAGES or grade not in GRADES:
-        return jsonify({"error": "Выберите язык и грейд"}), 400
+    duration = normalize_duration(data.get("duration") or "fast")
+    if language not in LANGUAGES:
+        return jsonify({"error": "Выберите направление"}), 400
+    if language == "English":
+        grade = normalize_english_level(data.get("level") or data.get("grade"))
+    elif grade not in GRADES:
+        return jsonify({"error": "Выберите грейд"}), 400
 
     sid = uuid.uuid4().hex
     cwd = os.path.join(WORKSPACES_DIR, sid)
@@ -791,6 +915,7 @@ def api_start():
         "language": language,
         "grade": grade,
         "spoken": spoken,
+        "duration": duration,
         "agent_id": "",
         "agent_primed": False,
         "verdict": None,
@@ -823,6 +948,8 @@ def api_start():
             "language": language,
             "grade": grade,
             "spoken": spoken,
+            "duration": duration,
+            "sid": sid,
         }
     )
 
@@ -845,6 +972,8 @@ def api_message():
         user_text = user_text[:8000]
 
     sid = str(state.get("sid") or "")
+    session["interview_sid"] = sid
+    session.modified = True
     now = time.time()
 
     def _append_candidate(current: dict) -> None:
@@ -865,22 +994,44 @@ def api_message():
     grade = patched.get("grade") or "Middle"
     spoken = patched.get("spoken") or "ru"
     greeting = patched.get("greeting") or opening_message(language, grade, spoken)
-    system = build_system_prompt(language, grade, spoken)
+    duration = normalize_duration(patched.get("duration") or "fast")
+    system = build_system_prompt(language, grade, spoken, duration)
     prompt = build_turn_prompt(
-        system, greeting, bool(patched.get("agent_primed")), user_text
+        system, greeting, bool(patched.get("agent_primed")), user_text, duration
     )
     try:
         raw, agent_id = recruiter_turn(
             api_key, cwd, prompt, agent_id=patched.get("agent_id") or None
         )
-    except Exception as exc:
+        text, verdict = strip_verdict(raw)
+        if not recruiter_reply_ok(text):
+            raw, agent_id = recruiter_turn(
+                api_key, cwd, repair_turn_prompt(), agent_id=agent_id or patched.get("agent_id")
+            )
+            text, verdict = strip_verdict(raw)
+        if not recruiter_reply_ok(text):
+            if verdict:
+                text = fallback_close(spoken, verdict)
+            else:
+                raise ValueError("empty recruiter reply")
+    except Exception:
+        log.exception("recruiter_turn failed sid=%s", sid)
+
         def _unlock(current: dict) -> None:
+            msgs = current.get("messages") or []
+            if (
+                msgs
+                and msgs[-1].get("role") == "candidate"
+                and msgs[-1].get("text") == user_text
+            ):
+                msgs.pop()
+            current["messages"] = msgs
             current["status"] = "listening"
 
         mutate_interview(sid, _unlock)
-        return jsonify({"error": "Не удалось получить ответ рекрутера: " + str(exc)}), 502
-
-    text, verdict = strip_verdict(raw)
+        return jsonify(
+            {"error": "Связь с рекрутером оборвалась. Попробуйте отправить ответ ещё раз."}
+        ), 502
     reply_at = time.time()
 
     def _append_recruiter(current: dict) -> None:
@@ -905,6 +1056,275 @@ def api_message():
     return jsonify({"ok": True, "message": text, "verdict": verdict})
 
 
+DEBRIEF_LOCK_SECONDS = 180
+QUIZ_GEN_SECONDS = 180
+_quiz_gen_lock = threading.Lock()
+_quiz_gen_by_ip: Dict[str, float] = {}
+
+
+@bp.route("/api/debrief", methods=["POST"])
+def api_debrief():
+    api_key = get_api_key()
+    if not api_key:
+        return jsonify({"error": "Ключ Cursor не задан"}), 503
+    state = current_interview()
+    if not state:
+        return jsonify({"error": "Сначала начните собеседование"}), 400
+    if not state.get("verdict"):
+        return jsonify({"error": "Сначала дождитесь решения по звонку"}), 400
+    if state.get("verdict") not in ("hire", "reject"):
+        return jsonify({"error": "Разбор недоступен"}), 400
+
+    sid = str(state.get("sid") or "")
+    if not valid_sid(sid):
+        return jsonify({"error": "Сначала начните собеседование"}), 400
+    session["interview_sid"] = sid
+    session.modified = True
+
+    claim = {"action": None, "debrief": None}
+
+    def _claim(current: dict) -> None:
+        existing = current.get("debrief")
+        if isinstance(existing, dict) and (existing.get("summary") or existing.get("items")):
+            claim["action"] = "ready"
+            claim["debrief"] = existing
+            return
+        started = current.get("debrief_started_at")
+        if current.get("debrief_status") == "generating":
+            try:
+                age = time.time() - float(started or 0)
+            except (TypeError, ValueError):
+                age = DEBRIEF_LOCK_SECONDS + 1
+            if age < DEBRIEF_LOCK_SECONDS:
+                claim["action"] = "busy"
+                return
+        current["debrief_status"] = "generating"
+        current["debrief_started_at"] = time.time()
+        claim["action"] = "go"
+
+    patched = mutate_interview(sid, _claim)
+    if not patched:
+        return jsonify({"error": "Сессия потерялась"}), 500
+    if claim["action"] == "ready":
+        return jsonify({"ok": True, "debrief": claim["debrief"]})
+    if claim["action"] == "busy":
+        return jsonify({"error": "Разбор ещё собирается. Подождите немного."}), 409
+
+    language = patched.get("language") or "Python"
+    grade = patched.get("grade") or "Middle"
+    spoken = patched.get("spoken") or "ru"
+    prompt = build_debrief_prompt(
+        language,
+        grade,
+        spoken,
+        patched.get("messages") or [],
+        verdict=patched.get("verdict") or "reject",
+    )
+    cwd = os.path.join(WORKSPACES_DIR, sid)
+    try:
+        raw, _agent_id = recruiter_turn(api_key, cwd, prompt, agent_id=None)
+        debrief = parse_debrief(raw)
+        if not debrief:
+            raise ValueError("empty debrief")
+    except Exception:
+        log.exception("debrief failed sid=%s", sid)
+        def _fail(current: dict) -> None:
+            current["debrief_status"] = "error"
+            current.pop("debrief_started_at", None)
+
+        mutate_interview(sid, _fail)
+        return jsonify({"error": "Не удалось собрать разбор. Попробуйте ещё раз."}), 502
+
+    def _save(current: dict) -> None:
+        current["debrief"] = debrief
+        current["debrief_status"] = "ready"
+        current.pop("debrief_started_at", None)
+
+    saved = mutate_interview(sid, _save)
+    if not saved:
+        return jsonify({"error": "Сессия потерялась во время разбора"}), 500
+    return jsonify({"ok": True, "debrief": debrief})
+
+
+@bp.route("/api/quiz/generate", methods=["POST"])
+def api_quiz_generate():
+    api_key = get_api_key()
+    if not api_key:
+        return jsonify({"error": "Сейчас нельзя собрать тест — нет ключа Cursor."}), 503
+    data = request.get_json(silent=True) or {}
+    count = normalize_quiz_count(data.get("count") or data.get("n"))
+    subject = normalize_quiz_subject(data.get("subject"))
+    level = normalize_english_level(data.get("level")) if subject == "english" else None
+    used = data.get("used") or []
+    if not isinstance(used, list):
+        used = []
+    used_texts = [str(x).strip() for x in used if str(x).strip()][:80]
+    if subject == "python":
+        used_texts = list(dict.fromkeys(used_texts + quiz_bank_texts()))
+
+    ip = client_ip()
+    now = time.time()
+    with _quiz_gen_lock:
+        started = _quiz_gen_by_ip.get(ip) or 0
+        if now - started < QUIZ_GEN_SECONDS:
+            return jsonify({"error": "Предыдущий тест ещё собирается. Подождите немного."}), 409
+        _quiz_gen_by_ip[ip] = now
+
+    cwd = BASE_DIR
+    collected = []
+    title = ""
+    agent_id = None
+    try:
+        for attempt in range(3):
+            need = count - len(collected)
+            if need <= 0:
+                break
+            blocked = list(dict.fromkeys(used_texts + [q["q"] for q in collected]))
+            prompt = build_quiz_prompt(need, blocked, subject=subject, level=level or "B1")
+            if attempt:
+                prompt = (
+                    f"Previous output had too few valid unique questions. "
+                    f"Return exactly {need} more in the questions array.\n\n"
+                    + prompt
+                )
+            raw, agent_id = quiz_turn(
+                api_key,
+                cwd,
+                prompt,
+                agent_id=agent_id if attempt else None,
+            )
+            _write_quiz_raw(raw)
+            parsed = parse_quiz(raw, need, blocked, subject=subject)
+            batch = (parsed or {}).get("questions") or []
+            if not title and parsed and parsed.get("title"):
+                title = parsed["title"]
+            for row in batch:
+                if len(collected) >= count:
+                    break
+                collected.append(row)
+        if len(collected) < count:
+            raise ValueError("incomplete quiz")
+    except Exception:
+        with _quiz_gen_lock:
+            _quiz_gen_by_ip.pop(ip, None)
+        return jsonify({"error": "Не удалось собрать новый тест. Попробуйте ещё раз."}), 502
+    finally:
+        with _quiz_gen_lock:
+            current = _quiz_gen_by_ip.get(ip)
+            if current == now:
+                _quiz_gen_by_ip.pop(ip, None)
+
+    if not title:
+        if subject == "english":
+            title = f"English · {level}"
+        else:
+            title = "Тест · %s" % count
+
+    return jsonify(
+        {
+            "ok": True,
+            "title": title[:48],
+            "questions": collected[:count],
+            "count": count,
+            "subject": subject,
+            "level": level,
+        }
+    )
+
+
+@bp.route("/api/quiz/verdict", methods=["POST"])
+def api_quiz_verdict():
+    api_key = get_api_key()
+    if not api_key:
+        return jsonify({"error": "Сейчас нельзя собрать вердикт."}), 503
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title") or "Middle Python").strip()[:80]
+    subject = normalize_quiz_subject(data.get("subject"))
+    level = normalize_english_level(data.get("level")) if subject == "english" else None
+    items = data.get("items") or []
+    if not isinstance(items, list) or not items:
+        return jsonify({"error": "Нет ответов"}), 400
+    clean = []
+    for row in items[:30]:
+        if not isinstance(row, dict):
+            continue
+        q = str(row.get("q") or "").strip()
+        if not q:
+            continue
+        clean.append(
+            {
+                "q": q[:240],
+                "topic": str(row.get("topic") or "").strip()[:40],
+                "yours": str(row.get("yours") or "").strip()[:220],
+                "expected": str(row.get("expected") or "").strip()[:220],
+                "ok": bool(row.get("ok")),
+            }
+        )
+    if not clean:
+        return jsonify({"error": "Нет ответов"}), 400
+
+    sid = uuid.uuid4().hex
+    cwd = os.path.join(WORKSPACES_DIR, sid)
+    os.makedirs(cwd, exist_ok=True)
+    prompt = build_quiz_verdict_prompt(title, clean, subject=subject, level=level or "B1")
+    try:
+        raw, _agent_id = recruiter_turn(api_key, cwd, prompt, agent_id=None)
+        parsed = parse_quiz_verdict(raw)
+        if not parsed:
+            raise ValueError("empty verdict")
+    except Exception:
+        return jsonify({"error": "Не удалось собрать вердикт. Попробуйте ещё раз."}), 502
+    return jsonify(
+        {
+            "ok": True,
+            "verdict": parsed["verdict"],
+            "title": parsed["title"],
+            "summary": parsed["summary"],
+            "improvements": parsed.get("improvements") or [],
+        }
+    )
+
+
+@bp.route("/api/quiz/explain", methods=["POST"])
+def api_quiz_explain():
+    api_key = get_api_key()
+    if not api_key:
+        return jsonify({"error": "Сейчас нельзя получить разбор."}), 503
+    data = request.get_json(silent=True) or {}
+    mode = str(data.get("mode") or "detail").strip().lower()
+    if mode not in ("detail", "alt"):
+        mode = "detail"
+    subject = normalize_quiz_subject(data.get("subject"))
+    level = normalize_english_level(data.get("level")) if subject == "english" else "B1"
+    item = data.get("item") or {}
+    if not isinstance(item, dict):
+        return jsonify({"error": "Нет данных вопроса"}), 400
+    q = str(item.get("q") or "").strip()
+    if not q:
+        return jsonify({"error": "Нет данных вопроса"}), 400
+    previous = str(data.get("previous") or "").strip()[:2000]
+    clean = {
+        "q": q[:400],
+        "topic": str(item.get("topic") or "").strip()[:80],
+        "code": str(item.get("code") or "").strip()[:800],
+        "why": str(item.get("why") or "").strip()[:400],
+        "yours": str(item.get("yours") or "").strip()[:220],
+        "expected": str(item.get("expected") or "").strip()[:220],
+        "choices": item.get("choices") if isinstance(item.get("choices"), list) else [],
+    }
+    prompt = build_quiz_explain_prompt(
+        clean, mode=mode, subject=subject, level=level, previous=previous
+    )
+    try:
+        raw, _agent_id = quiz_turn(api_key, BASE_DIR, prompt, agent_id=None)
+        text = parse_quiz_explain(raw)
+        if not text:
+            raise ValueError("empty explain")
+    except Exception:
+        return jsonify({"error": "Не удалось собрать разбор. Попробуйте ещё раз."}), 502
+    return jsonify({"ok": True, "text": text})
+
+
 @bp.route("/api/reset", methods=["POST"])
 def api_reset():
     session.pop("interview_sid", None)
@@ -914,21 +1334,25 @@ def api_reset():
 
 @bp.route("/api/heartbeat", methods=["POST"])
 def api_heartbeat():
-    sid = session.get("interview_sid")
-    if not sid or not valid_sid(str(sid)):
-        return jsonify({"ok": False}), 400
+    state = current_interview()
+    if not state:
+        return jsonify({"ok": False})
+    sid = str(state.get("sid") or "")
+    if not valid_sid(sid):
+        return jsonify({"ok": False})
     data = request.get_json(silent=True) or {}
     stage = (data.get("stage") or "call").strip().lower()
     if stage not in ("call", "end"):
         stage = "call"
+
     def _touch(current: dict) -> None:
         current["last_seen"] = time.time()
         current["client_stage"] = stage
         attach_client_ip(current)
 
-    patched = mutate_interview(str(sid), _touch)
+    patched = mutate_interview(sid, _touch)
     if not patched:
-        return jsonify({"ok": False}), 400
+        return jsonify({"ok": False})
     return jsonify({"ok": True})
 
 
@@ -938,6 +1362,18 @@ app.register_blueprint(bp)
 @app.route("/")
 def root_redirect():
     return redirect("/conversation/")
+
+
+@app.route("/sheet")
+@app.route("/sheet/")
+def sheet_page():
+    return render_sheet()
+
+
+@app.route("/quiz")
+@app.route("/quiz/")
+def quiz_page():
+    return render_quiz()
 
 
 @app.route("/robots.txt")

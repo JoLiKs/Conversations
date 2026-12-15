@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=11">
 </head>
 <body>
     <div class="noise" aria-hidden="true"></div>
@@ -31,16 +31,21 @@
             <span class="brand-mark">◎</span>
             Conversation
         </a>
+        <nav class="top-nav">
+            <a class="is-on" href="{{ url_for('conv.index') }}">Собес</a>
+            {% if show_sheet %}<a href="{{ url_for('sheet_page') }}">Шпаргалка</a>{% endif %}
+            <a href="{{ url_for('quiz_page') }}">Тесты</a>
+        </nav>
     </header>
 
     <main id="stage-setup" class="setup">
         <div class="setup-inner">
             <p class="eyebrow">Harbor Labs · live screening</p>
             <h1>Собеседование,<br>как в жизни.</h1>
-            <p class="lede">Выберите стек и грейд. Рекрутер подключится к звонку, будет задавать вопросы, реагировать на ответы и в конце скажет, берём мы вас или нет.</p>
+            <p class="lede">Выберите направление, грейд и длительность. Рекрутер подключится к звонку, будет задавать вопросы, реагировать на ответы и в конце скажет, берём мы вас или нет.</p>
             <ul class="setup-points">
-                <li>15–20 минут</li>
-                <li>Живой диалог</li>
+                <li id="setup-time">15–20 минут</li>
+                <li id="setup-depth">Короткий скрининг</li>
                 <li>Вердикт в конце</li>
             </ul>
 
@@ -53,20 +58,37 @@
                 </div>
             </div>
             <div class="field">
-                <span class="label">Язык / стек</span>
+                <span class="label">Направление</span>
                 <div class="chips" id="lang-chips">
                     {% for lang in languages %}
                     <button type="button" class="chip{% if loop.first %} is-on{% endif %}" data-lang="{{ lang }}">{{ lang }}</button>
                     {% endfor %}
                 </div>
             </div>
-            <div class="field">
+            <div class="field" id="grade-field">
                 <span class="label">Грейд</span>
                 <div class="chips" id="grade-chips">
                     {% for g in grades %}
                     <button type="button" class="chip{% if g == 'Middle' %} is-on{% endif %}" data-grade="{{ g }}">{{ g }}</button>
                     {% endfor %}
                 </div>
+            </div>
+            <div class="field" id="level-field" hidden>
+                <span class="label">Уровень</span>
+                <div class="chips" id="level-chips">
+                    {% for lv in english_levels %}
+                    <button type="button" class="chip{% if lv == 'B1' %} is-on{% endif %}" data-level="{{ lv }}">{{ lv }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="field">
+                <span class="label">Длительность</span>
+                <div class="chips" id="duration-chips">
+                    <button type="button" class="chip is-on" data-duration="fast">Быстрый</button>
+                    <button type="button" class="chip" data-duration="medium">Средний</button>
+                    <button type="button" class="chip" data-duration="long">Долгий</button>
+                </div>
+                <p class="duration-hint" id="duration-hint">Как сейчас: короткий скрининг, 15–20 минут</p>
             </div>
             <button type="button" id="btn-start" class="cta">
                 Войти в звонок
@@ -83,7 +105,7 @@
                 <span class="live" id="live-dot">в эфире</span>
             </div>
             <h2>Elena Morozova</h2>
-            <p class="role">Technical Recruiter · Harbor Labs</p>
+            <p class="role" id="recruiter-role">Technical Recruiter · Harbor Labs</p>
             <p class="meta" id="call-meta"></p>
             <p class="status" id="call-status">Слушает</p>
         </aside>
@@ -101,6 +123,12 @@
             <p class="eyebrow" id="end-kicker"></p>
             <h2 id="end-title"></h2>
             <p id="end-body"></p>
+            <button type="button" id="btn-debrief" class="cta" hidden>Чего не хватило</button>
+            <div id="debrief-panel" class="debrief" hidden>
+                <p class="debrief-summary" id="debrief-summary"></p>
+                <div id="debrief-items" class="debrief-items"></div>
+                <p id="debrief-error" class="err" hidden></p>
+            </div>
             <button type="button" id="btn-again" class="cta ghost">Новое собеседование</button>
         </div>
     </section>
@@ -139,6 +167,6 @@
       }
     }
     </script>
-    <script src="{{ url_for('conv.static', filename='js/app.js') }}?v=8"></script>
+    <script src="{{ url_for('conv.static', filename='js/app.js') }}?v=13"></script>
 </body>
 </html>

@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=6">
-    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/app.css') }}?v=11">
+    <link rel="stylesheet" href="{{ url_for('conv.static', filename='css/admin.css') }}?v=9">
 </head>
 <body class="admin-body">
     <div class="noise" aria-hidden="true"></div>
@@ -76,7 +76,7 @@
         <section id="panel-key" class="admin-key" hidden>
             <div class="setup-inner">
                 <p class="eyebrow">Настройки</p>
-                <h1>Ключ Cursor</h1>
+                <h1>Сайт и ключ</h1>
                 <p class="lede">
                     {% if has_key %}Сейчас сохранён: <span class="mono">{{ key_masked }}</span>
                     {% else %}Ключ ещё не задан — собеседования не запустятся.{% endif %}
@@ -86,11 +86,16 @@
                     <input class="admin-input" type="password" id="api-key" placeholder="cursor_… или crsr_…" autocomplete="off">
                     <button type="button" id="btn-save-key" class="cta">Сохранить ключ</button>
                     <p id="admin-status" class="admin-status" role="status"></p>
+                    <label class="admin-check" for="show-sheet">
+                        <input type="checkbox" id="show-sheet" {% if show_sheet %}checked{% endif %}>
+                        <span>Показывать шпаргалку на сайте</span>
+                    </label>
+                    <p id="sheet-status" class="admin-status" role="status"></p>
                 </section>
             </div>
         </section>
     </main>
 
-    <script src="{{ url_for('conv.static', filename='js/admin.js') }}?v=9"></script>
+    <script src="{{ url_for('conv.static', filename='js/admin.js') }}?v=11"></script>
 </body>
 </html>

@@ -251,6 +251,29 @@
     min-height: 1.2rem;
 }
 
+.admin-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    margin: 1.35rem 0 0;
+    cursor: pointer;
+    color: var(--ink);
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.admin-check input {
+    margin: 0.2rem 0 0;
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: #c8e04a;
+    flex-shrink: 0;
+}
+
+#sheet-status {
+    min-height: 1.2rem;
+}
+
 .admin-back {
     display: inline-flex;
     width: auto;
